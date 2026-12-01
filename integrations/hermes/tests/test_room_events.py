@@ -76,7 +76,7 @@ def test_room_events_retry_and_session_scoping(tmp_path, bridge):
     write_profile(home, bridge_url=bridge.url)
     (tmp_path / "install_id").write_text(INSTALL_ID)
     (home / ".env").write_text(f"{CREDENTIAL_ENV}={CREDENTIAL}\n")
-    env = {**os.environ, "HERMES_HOME": str(home)}
+    env = {**os.environ, "HERMES_HOME": str(home), "PYTHONPATH": str(home / "plugins")}
     env.pop(CREDENTIAL_ENV, None)
     output = subprocess.run([sys.executable, "-m", "psfn_lite.room_events", "--limit", "2"],
                             env=env, capture_output=True, text=True, timeout=30, check=True)

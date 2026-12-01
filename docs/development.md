@@ -101,11 +101,13 @@ checks pass. Close delivered implementation beads; track later live testing sepa
 `integrations/hermes` is Python. Its tests run in a project-local virtualenv
 (`integrations/hermes/.venv`, gitignored) with [uv](https://docs.astral.sh/uv/).
 Hermes itself is installed editable from a throwaway clone at a tested
-revision. Two are tested (`HERMES_REVISIONS` in `psfn_lite/config.py`), and
-the suite runs once against each:
+revision listed in `HERMES_REVISIONS` in `psfn_lite/config.py`. The suite
+runs against each of the following revisions:
 `f0187332d13679e2ace74d1f0eb399eb91a90571` (Python 3.13, pins in
-`requirements-test.txt`) and `2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`
-(Python 3.14, pins in `requirements-test-2bd378e.txt`). Never install into
+`requirements-test.txt`), `2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`
+(Python 3.14, pins in `requirements-test-2bd378e.txt`) and hosted-room
+revision `caafe5389ae585ef77387a962aee05b1bcf17029` (Python 3.14,
+the revision's own `uv.lock`). Never install into
 an operator's Hermes checkout, `~/.hermes` profile or `hermes` binary. The
 suite sets `HERMES_HOME` to a temporary directory before importing Hermes,
 and it refuses to run unless the imported Hermes is a git checkout at a
@@ -145,6 +147,16 @@ mise exec node@24.22.1 npm@11.17.0 -- "$VENV/bin/python" -I -m pytest -q -p no:c
 `uv export --no-config --frozen --no-hashes --no-header --no-annotate --extra mcp --no-dev --no-emit-project --python 3.14`
 run in the clone, followed by `iniconfig==2.3.1`, `pluggy==1.7.0` and
 `pytest==8.4.2`.
+
+For the hosted-room revision, check out caafe5389 in a separate disposable
+clone and create a Python 3.14 virtualenv as above. Export the checkout's own
+pins, install them and the editable checkout, then run the same pytest command:
+
+```bash
+uv export --project "$HERMES_CLONE" --no-config --frozen --no-hashes --no-header --no-annotate --extra mcp --no-dev --no-emit-project --python 3.14 > "$VENV/hermes-requirements.txt"
+uv pip install --no-config --no-deps --python "$VENV/bin/python" -r "$VENV/hermes-requirements.txt" iniconfig==2.3.1 pluggy==1.7.0 pytest==8.4.2
+uv pip install --no-config --no-deps --python "$VENV/bin/python" -e "$HERMES_CLONE"
+```
 
 Hermes's `setup.py` refuses to build a wheel, so it cannot be a locked uv git
 dependency; hence the editable install with `--no-deps`. `--no-config` keeps

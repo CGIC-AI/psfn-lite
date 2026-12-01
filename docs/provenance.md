@@ -87,15 +87,20 @@ The donor's own implementation replaces each one.
 ## Hermes integration
 
 Hermes reference: https://github.com/NousResearch/hermes-agent. The tested
-upstream revisions are `f0187332d13679e2ace74d1f0eb399eb91a90571` and
-`2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`. They are recorded as
+upstream revisions are `f0187332d13679e2ace74d1f0eb399eb91a90571`,
+`2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19` and
+`caafe5389ae585ef77387a962aee05b1bcf17029`. They are recorded as
 `HERMES_REVISIONS` in `integrations/hermes/psfn_lite/config.py`, and the
 host contract tests refuse any other revision. No Hermes code is copied
 into Lite.
 
-The plugin uses these capabilities at both revisions unless a line says
+The plugin uses these capabilities across the tested revisions unless a line says
 otherwise:
 
+- the hosted room reader (`persistence_assembly.open_persistence_reader`),
+  published events (`gateway.hosted_rooms.read_events`) and canonical hosted
+  member session identity at caafe5389. The importer reads an explicitly
+  bound local room through its profile store.
 - the memory-slot loader for a user plugin directory (`plugins/memory`
   `load_memory_provider`, exclusive classification), and `register(ctx)`
   forwarding `register_hook` and `register_middleware` to a real

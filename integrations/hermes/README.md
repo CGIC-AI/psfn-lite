@@ -13,7 +13,7 @@ schedule, north_star, toolset, tool_search, response_control). They come
 from the Lite MCP server through Hermes's own MCP client. Hermes's built-in
 memory files are switched off.
 
-Tested against two Hermes revisions, recorded in `psfn_lite/config.py` as
+Tested against three Hermes revisions, recorded in `psfn_lite/config.py` as
 `HERMES_REVISIONS` and in `docs/provenance.md`:
 
 - `f0187332d13679e2ace74d1f0eb399eb91a90571`, where every Hermes process
@@ -21,6 +21,8 @@ Tested against two Hermes revisions, recorded in `psfn_lite/config.py` as
 - `2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`, where `hermes chat` runs
   through a gateway process and one gateway can serve several profiles
   (see [Hermes with a gateway](#hermes-with-a-gateway-2bd378e)).
+- `caafe5389ae585ef77387a962aee05b1bcf17029` provides the hosted-room event
+  reader and member session binding used by the room integration.
 
 The host contract tests refuse to run against any other revision.
 
