@@ -93,6 +93,11 @@ describe.skipIf(dockerTestsOptedOut('light Garden'))('the light Garden', () => {
 
   it('answers only its own credential, bound to the primary contact, from loopback and never a browser', async () => {
     const w = world();
+    // The room endpoints are absent unless an owner explicitly selects a Hermes room principal.
+    for (const credential of [w.garden!.credential, w.credentials['hermes-operator'], w.credentials['hermes-friend']]) {
+      expect((await bridge(w, 'room-events/context', credential, { hermesInstallId: INSTALL, roomId: 'workshop' })).status).toBe(404);
+      expect((await bridge(w, 'room-events/record', credential, {})).status).toBe(404);
+    }
     const none = await garden(w, 'GET', '/api/lite/overview', { credential: null });
     expect(none.status).toBe(401);
     expect(none.headers.get('www-authenticate')).toContain('Bearer');

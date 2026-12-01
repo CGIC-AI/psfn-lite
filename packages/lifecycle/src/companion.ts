@@ -20,6 +20,7 @@ export {
   type SubstrateMessage,
   type ToolCall,
   type TurnRecord,
+  type RoomObservations,
   type MemoryDeletionApprovalPort,
   type MemoryDeletionApprovalRequest,
   type MemoryDeletionApprovalResult,

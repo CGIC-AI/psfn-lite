@@ -11,6 +11,7 @@
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { bearerCredential, invalid, ok, publicError, unavailable, type HostError, type Result } from './mcp.ts';
+import type { RoomEventArchive } from './room-events.ts';
 import type { HostTurnBridge } from './bridge.ts';
 import type { HostedAttemptRefusal, HostedAutomataExecutor, HostedResult } from './companion.ts';
 import type { HostMemoryDeletionApprovals } from './memory-deletion.ts';
@@ -22,6 +23,8 @@ import {
   parseAutomataReport,
   parseCheckpoint,
   parsePrepare,
+  parseRoomContext,
+  parseRoomEvent,
   parseSettle,
   parseToolChoice,
   renderContext,
@@ -37,6 +40,7 @@ export interface LifecycleErrorReport {
 
 export interface LifecycleBridgeOptions {
   readonly bridge: HostTurnBridge;
+  readonly roomEvents?: { readonly principal: string; readonly archive: RoomEventArchive };
   /** The same principal bindings the MCP tool transport uses. */
   readonly identify: (credential: string) => string | null;
   readonly port: number;
@@ -122,6 +126,7 @@ function createRoutes(options: LifecycleBridgeOptions): Routes {
   };
 
   return {
+    ...(options.roomEvents ? createRoomRoutes(options.roomEvents, bridge, fail) : {}),
     ...(options.automata ? createAutomataRoutes(options.automata, options.automataAdmits ?? (() => false), fail) : {}),
     ...(options.memoryDeletion ? { 'memory-deletion/approve': memoryDeletionRoute(options.memoryDeletion, bridge, options.primaryAdmits ?? (() => false), fail) } : {}),
     async prepare(request) {
@@ -173,6 +178,31 @@ function createRoutes(options: LifecycleBridgeOptions): Routes {
 }
 
 const STATUS: Readonly<Record<HostError['kind'], number>> = { denied: 403, not_found: 404, conflict: 409, invalid: 400, unavailable: 503 };
+
+function createRoomRoutes(
+  binding: NonNullable<LifecycleBridgeOptions['roomEvents']>, bridge: HostTurnBridge, fail: (request: Request, error: HostError) => Reply,
+): Routes {
+  const refusal = (request: Request) => fail(request, { kind: 'denied', reason: 'room_not_admitted', detail: 'this host principal is not admitted to room continuity' });
+  return {
+    'room-events/record': async (request) => {
+      if (request.principal !== binding.principal) return refusal(request);
+      const body = parseRoomEvent(request.body);
+      if (!body.ok) return fail(request, body.error);
+      const bound = bridge.boundInstall(body.value.hermesInstallId);
+      if (!bound.ok) return fail(request, bound.error);
+      const result = await binding.archive.record(request.principal, body.value);
+      return result.ok ? { status: 200, body: { kind: result.value } } : fail(request, result.error);
+    },
+    'room-events/context': async (request) => {
+      if (request.principal !== binding.principal) return refusal(request);
+      const body = parseRoomContext(request.body);
+      if (!body.ok) return fail(request, body.error);
+      const bound = bridge.boundInstall(body.value.hermesInstallId);
+      if (!bound.ok) return fail(request, bound.error);
+      return { status: 200, body: { events: await binding.archive.recent(request.principal, body.value) } };
+    },
+  };
+}
 
 function memoryDeletionRoute(
   approvals: HostMemoryDeletionApprovals,

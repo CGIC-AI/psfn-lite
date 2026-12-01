@@ -50,7 +50,56 @@ function chainVerifies(provider: SessionIntegrityProvider, entries: readonly Jou
 
 describe.skipIf(dockerTestsOptedOut('lifecycle host-driven turns'))('host-driven turns', () => {
   // One runtime per process (donor readiness ledger); the timeout case needs a short host-turn timeout.
-  const world = useBridgeWorld(() => null, { hostTurnTimeoutMs: HOST_TURN_TIMEOUT_MS, modelApi: 'openai-completions' });
+  const world = useBridgeWorld(() => null, { hostTurnTimeoutMs: HOST_TURN_TIMEOUT_MS, modelApi: 'openai-completions', roomPrincipal: 'hermes-friend' });
+
+  it('records only committed room speech and returns the history of the requesting room and principal', async () => {
+    const w = world();
+    const admitted = w.credentials['hermes-friend'];
+    const other = w.credentials['hermes-operator'];
+    const scope = { hermesInstallId: INSTALL, roomId: 'workshop' };
+    const first = { eventId: 'u-1', sequence: 2, createdAtMs: 1_700_000_000_000, kind: 'message.user', actorId: 'author', text: 'The cedar is ready.' };
+    const second = { eventId: 'm-4', sequence: 5, createdAtMs: first.createdAtMs + 50, kind: 'message.member', actorId: 'carpenter', text: 'I will measure the boards.' };
+    const write = (event: typeof first) => bridge(w, 'room-events/record', admitted, { ...scope, ...event });
+    const recent = (credential: string, roomId: string) => bridge(w, 'room-events/context', credential, { ...scope, roomId });
+    expect((await bridge(w, 'room-events/record', null, { ...scope, ...first })).status).toBe(401);
+    expect((await bridge(w, 'room-events/record', admitted, { ...scope, ...first, hermesInstallId: OTHER_INSTALL })).status).toBe(403);
+    expect((await write({ ...first, kind: 'system' })).status).toBe(400);
+    expect((await bridge(w, 'room-events/record', admitted, { ...scope, ...first, owner: 'operator' })).status).toBe(400);
+    const duplicates = await Promise.all([write(first), write(first)]);
+    expect(duplicates.map((r) => r.body['kind']).sort()).toEqual(['recorded', 'replayed']);
+    expect((await write(second)).body).toEqual({ kind: 'recorded' });
+    expect((await write({ ...first, text: 'Edited after publication.' })).status).toBe(409);
+    expect((await write({ ...second, eventId: 'alias' })).status).toBe(409);
+    expect((await recent(admitted, scope.roomId)).body).toEqual({ events: [first, second] });
+    expect((await recent(other, scope.roomId)).status).toBe(403);
+    expect((await bridge(w, 'room-events/record', other, { ...scope, ...first })).status).toBe(403);
+    expect((await recent(admitted, 'other-room')).body).toEqual({ events: [] });
+
+    const rows = [...journals(w.install.dataDir).values()].flat().filter((entry) => entry.content === first.text || entry.content === second.text);
+    expect(rows.map((entry) => entry.content)).toEqual([first.text, second.text]);
+    expect(rows.map((entry) => entry.timestamp)).toEqual([first.createdAtMs, second.createdAtMs]);
+    expect(rows.every((entry) => entry.role === 'user' && entry.channelVisibility === 'invite_only')).toBe(true);
+    expect(new Set(rows.map((entry) => entry.authorId)).size).toBe(2);
+    expect(w.model.calls.some((call) => call.lastUser.includes(first.text) || call.lastUser.includes(second.text))).toBe(false);
+
+    const privateTurn = await bridge(w, 'prepare', admitted, {
+      hostInstance: 'host', hermesInstallId: INSTALL, idempotencyKey: 'private-workshop', sessionId: scope.roomId, message: 'The owner has a private notebook.',
+    });
+    expect(privateTurn.body['kind']).toBe('prepared');
+    try {
+      expect((await recent(admitted, scope.roomId)).body).toEqual({ events: [first, second] });
+      const messages = (privateTurn.body['context'] as { messages: { text?: string }[] }).messages;
+      expect(messages.some((message) => message.text?.includes(first.text))).toBe(false);
+    } finally {
+      await bridge(w, 'settle', admitted, { hostInstance: 'host', turnId: privateTurn.body['turnId'], outcome: { kind: 'completed', reply: 'I see.' } });
+    }
+
+    const long = { ...first, eventId: 'long', sequence: 7, text: 'z'.repeat(20_000) };
+    expect((await write(long)).body).toEqual({ kind: 'recorded' });
+    const excerpts = (await recent(admitted, scope.roomId)).body['events'] as { text: string; truncated?: boolean }[];
+    expect(excerpts.at(-1)).toMatchObject({ truncated: true });
+    expect(excerpts.reduce((total, event) => total + event.text.length, 0)).toBeLessThanOrEqual(16_000);
+  }, RUNTIME_TIMEOUT_MS);
 
   it('prepares the donor context, runs a donor tool in the turn and archives the settled turn', async () => {
     const w = world();

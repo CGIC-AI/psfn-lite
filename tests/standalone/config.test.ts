@@ -91,6 +91,17 @@ describe('standalone configuration', () => {
     ]);
   });
 
+  it('requires the room principal to be explicitly configured and bound to an MCP credential', () => {
+    const listen = { host: '127.0.0.1', port: 0, allowedHosts: null };
+    const mcp = { ...listen, bindings: [{ principal: 'profile', credential: { env: 'PROFILE_TOKEN' }, contact: 'sam' }] };
+    const lifecycle = { ...listen, hermesInstallId: INSTALL_ID, hostTurnTimeoutMs: 60_000, automata: null };
+    const parse = (override: Record<string, unknown>) => parseLiteConfig({ ...document(), mcp, lifecycle: { ...lifecycle, ...override } });
+    expect(parse({})).toMatchObject({ ok: true, value: { lifecycle: { roomPrincipal: null } } });
+    expect(parse({ roomPrincipal: null })).toMatchObject({ ok: true, value: { lifecycle: { roomPrincipal: null } } });
+    expect(parse({ roomPrincipal: 'profile' })).toMatchObject({ ok: true, value: { lifecycle: { roomPrincipal: 'profile' } } });
+    expect(parse({ roomPrincipal: 'unknown' })).toMatchObject({ ok: false, error: { issues: ['lifecycle.roomPrincipal must name an existing mcp binding'] } });
+  });
+
   it('reads the hosted automata policy strictly: every field, in range, or null', () => {
     const listen = { host: '127.0.0.1', port: 0, allowedHosts: null };
     const mcp = { ...listen, bindings: [{ principal: 'p', credential: { env: 'P' }, contact: 'operator' }] };

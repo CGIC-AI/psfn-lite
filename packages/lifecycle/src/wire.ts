@@ -10,6 +10,7 @@
 import { invalid, isRecord, ok, type Result } from './mcp.ts';
 import type { HostOutcome } from './bridge.ts';
 import type { HostToolChoice, HostTurnContext } from './host-turns.ts';
+import type { RoomEvent, RoomScope } from './room-events.ts';
 import type { HostedAttemptReport } from './companion.ts';
 
 export interface PrepareBody {
@@ -113,6 +114,34 @@ function fields(raw: unknown, at: string, allowed: readonly string[]): Result<Fi
 
 function done<T>(f: Fields, value: () => T): Result<T> {
   return f.issues.length > 0 ? invalid(...f.issues) : ok(value());
+}
+
+function roomScope(f: Fields): RoomScope {
+  return {
+    hermesInstallId: f.pattern('hermesInstallId', HERMES_INSTALL_ID_PATTERN, INSTALL_DESCRIPTION),
+    roomId: f.text('roomId', 128),
+  };
+}
+
+export function parseRoomContext(raw: unknown): Result<RoomScope> {
+  const f = fields(raw, '', ['hermesInstallId', 'roomId']);
+  if (!f.ok) return f;
+  const scope = roomScope(f.value);
+  return done(f.value, () => scope);
+}
+
+export function parseRoomEvent(raw: unknown): Result<RoomScope & RoomEvent> {
+  const f = fields(raw, '', ['hermesInstallId', 'roomId', 'eventId', 'sequence', 'createdAtMs', 'kind', 'actorId', 'text']);
+  if (!f.ok) return f;
+  const scope = roomScope(f.value);
+  const eventId = f.value.text('eventId', 128);
+  const sequence = f.value.integer('sequence', 1, Number.MAX_SAFE_INTEGER);
+  const createdAtMs = f.value.integer('createdAtMs', 0, Number.MAX_SAFE_INTEGER);
+  const kind = f.value.get('kind');
+  if (kind !== 'message.user' && kind !== 'message.member') return invalid('kind must be message.user or message.member');
+  const actorId = f.value.text('actorId', 128);
+  const text = f.value.text('text', MAX_MESSAGE_CHARS);
+  return done(f.value, () => ({ ...scope, eventId, sequence, createdAtMs, kind, actorId, text }));
 }
 
 export function parsePrepare(raw: unknown): Result<PrepareBody> {

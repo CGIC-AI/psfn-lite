@@ -32,6 +32,7 @@ import {
   HostMemoryDeletionApprovals,
   HostTurnBridge,
   HostTurnRelay,
+  RoomEventArchive,
   createHostToolPort,
   startLifecycleBridge,
   type LifecycleBridge,
@@ -313,6 +314,9 @@ export async function createLiteRuntime(input: {
     if (bridge !== null && config.lifecycle !== null) {
       const lifecycle: Result<LifecycleBridge> = await startLifecycleBridge({
         bridge,
+        ...(config.lifecycle.roomPrincipal === null ? {} : { roomEvents: {
+          principal: config.lifecycle.roomPrincipal, archive: new RoomEventArchive(config.companionId, companion.roomObservations),
+        } }),
         identify: (credential) => principals.identify(credential),
         port: config.lifecycle.port,
         host: config.lifecycle.host,

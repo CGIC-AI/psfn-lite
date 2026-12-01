@@ -37,6 +37,7 @@ export interface BridgeWorldOptions {
   readonly modelApi?: string;
   /** Mounts the light Garden (seam S8) with its own credential bound to the operator. */
   readonly garden?: boolean;
+  readonly roomPrincipal?: HermesPrincipal;
 }
 
 /** The Garden's own principal and the variable holding its credential. */
@@ -71,6 +72,7 @@ export function useBridgeWorld(script: Script, options: BridgeWorldOptions = {})
         hostTurnTimeoutMs: options.hostTurnTimeoutMs ?? 60_000,
         hermesInstallId: HERMES_TEST_INSTALL_ID,
         automata: options.automata ?? null,
+        ...(options.roomPrincipal ? { roomPrincipal: options.roomPrincipal } : {}),
       };
       if (gardenCredential !== null) {
         document.garden = { host: '127.0.0.1', port: 0, allowedHosts: null, maxBodyBytes: 65_536, recentTurnLimit: 12,

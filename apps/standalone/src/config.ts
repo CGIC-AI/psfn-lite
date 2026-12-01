@@ -101,6 +101,8 @@ export interface LiteConfig {
      * to it. The id names the binding; it is not a secret.
      */
     readonly hermesInstallId: string;
+    /** MCP host principal permitted to record and recall published room observations. Null disables both routes. */
+    readonly roomPrincipal: string | null;
     /**
      * Hosted automata (docs/extraction.md, operator automata rules), or null
      * to run every spawned automaton in core as the donor does. When set, the
@@ -252,6 +254,9 @@ export function parseLiteConfig(raw: unknown): Result<LiteConfig> {
   const lifecycle = parseLifecycle(root, issues);
   if (lifecycle !== null && mcp === null) issues.push('lifecycle needs mcp: the bridge shares its principal bindings');
   if (mcp !== null && lifecycle === null) issues.push('mcp needs lifecycle: companion tools run only inside host-driven turns');
+  if (lifecycle?.roomPrincipal && mcp !== null && !mcp.bindings.some((b) => isRecord(b) && b.principal === lifecycle.roomPrincipal)) {
+    issues.push('lifecycle.roomPrincipal must name an existing mcp binding');
+  }
   const garden = parseGarden(root, issues);
 
   if (issues.length > 0) return invalid(...issues);
@@ -331,11 +336,12 @@ function parseMcp(root: Reader, issues: string[]): LiteConfig['mcp'] {
 
 function parseLifecycle(root: Reader, issues: string[]): LiteConfig['lifecycle'] {
   if (root.value('lifecycle') === null) return null;
-  const r = root.child('lifecycle', ['host', 'port', 'allowedHosts', 'hostTurnTimeoutMs', 'hermesInstallId', 'automata']);
+  const r = root.child('lifecycle', ['host', 'port', 'allowedHosts', 'hostTurnTimeoutMs', 'hermesInstallId', 'automata'], ['roomPrincipal']);
   return {
     ...listen(r, issues, 'lifecycle'),
     hostTurnTimeoutMs: r.integer('hostTurnTimeoutMs', 1_000, DAY_MS),
     hermesInstallId: r.matching('hermesInstallId', HERMES_INSTALL_ID_PATTERN, 'a Hermes install id (32 lowercase hex characters)'),
+    roomPrincipal: r.value('roomPrincipal') == null ? null : r.string('roomPrincipal'),
     automata: parseHostedAutomata(r),
   };
 }

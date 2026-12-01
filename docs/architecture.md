@@ -239,14 +239,26 @@ credential.
 | `prepare` | `hostInstance`, `hermesInstallId`, `idempotencyKey`, `sessionId`, `message` | `{kind: "prepared", turnId, resumed, context}`. `{kind: "replayed"}` when the donor already recorded the key. `{kind: "answered", turnId, reply}` when the donor ended the turn without a model call. |
 | `settle` | `hostInstance`, `turnId`, `outcome`: `{kind: "completed", reply}`, `{kind: "interrupted"}` or `{kind: "failed", error: {code, message}}` | `{turnId, status, reply}`: what the donor recorded. A repeated settle gets the same answer. |
 | `checkpoint` | `hermesInstallId`, `sessionId`, `turnIds` | `{settled, open}` |
+| `room-events/record` | `hermesInstallId`, `roomId`, `eventId`, `sequence`, `createdAtMs`, `kind`, `actorId`, `text` | `{kind: "recorded" \| "replayed"}`, or 409 when a published event ID or sequence conflicts |
+| `room-events/context` | `hermesInstallId`, `roomId` | `{events}` containing the most recent room messages in sequence order |
 | `memory-deletion/approve` | `hostInstance`, `hermesInstallId`, `proposalId`, `memoryId` | `{proposalId, status: "approved", deleteId}` |
 | `automata/claim` | `hostInstance`, `maxIterations` (the host's per-attempt budget), `limit` | `{attempts: [{attemptId, subagentId, name, attempt, maxAttempts, goal, context, budget, credential, leaseMs, busAccess}]}` |
 | `automata/heartbeat` | `hostInstance`, `attemptCredential` | `{status: "active" \| "cancel_requested", attempt}` |
 | `automata/bus` | `hostInstance`, `attemptCredential`, `arguments` (the child's `automata_bus` call) | `{text, isError}`: core's governed tool result |
 | `automata/report` | `hostInstance`, `attemptCredential`, `outcome`: `{kind: "succeeded", summary, model, apiCalls}`, `{kind: "failed" \| "lost", code}` or `{kind: "cancelled"}` | `{attempt, next: "retry" \| "completed" \| "failed" \| "cancelled"}` |
 
-A `prepare`, `checkpoint` or `memory-deletion/approve` for another Hermes
-install is refused (403 `wrong_install`).
+The install ID in `prepare`, `checkpoint`, `memory-deletion/approve` and
+`room-events/*` must match the configured Hermes install (403 `wrong_install`).
+
+The Hermes room importer sends published `message.user` and `message.member`
+events from rooms selected in the profile configuration. The optional
+`lifecycle.roomPrincipal` names the existing MCP host principal allowed to
+use both endpoints. An omitted or null value disables the routes. The authenticated
+principal, companion, install and room jointly identify the group journal.
+Each observation retains the event sequence, publication time and actor within
+the room. The room context endpoint returns up to 12 recent events and 16,000
+UTF-16 code units of message text. A clipped event carries `truncated: true`.
+Room observation and recall run independently of private host turns and tools.
 
 `memory-deletion/approve` approves a pending deletion proposal that the
 donor `memory` tool created inside a host-driven turn. Only a principal
