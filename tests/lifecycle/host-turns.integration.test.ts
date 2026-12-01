@@ -58,7 +58,7 @@ describe.skipIf(dockerTestsOptedOut('lifecycle host-driven turns'))('host-driven
     const other = w.credentials['hermes-operator'];
     const scope = { hermesInstallId: INSTALL, roomId: 'workshop' };
     const first = { eventId: 'u-1', sequence: 2, createdAtMs: 1_700_000_000_000, kind: 'message.user', actorId: 'author', text: 'The cedar is ready.' };
-    const second = { eventId: 'm-4', sequence: 5, createdAtMs: first.createdAtMs + 50, kind: 'message.member', actorId: 'carpenter', text: 'I will measure the boards.' };
+    const second = { eventId: 'm-4', sequence: 5, createdAtMs: first.createdAtMs + 50, kind: 'message.member', actorId: first.actorId, text: 'I will measure the boards.' };
     const write = (event: typeof first) => bridge(w, 'room-events/record', admitted, { ...scope, ...event });
     const recent = (credential: string, roomId: string) => bridge(w, 'room-events/context', credential, { ...scope, roomId });
     expect((await bridge(w, 'room-events/record', null, { ...scope, ...first })).status).toBe(401);
