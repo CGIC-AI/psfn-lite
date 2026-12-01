@@ -35,7 +35,7 @@
     "vitest": "4.1.12"
   },
   "dependencies": {
-    "@cgic/psfn-core": "0.1.1",
+    "@cgic/psfn-core": "0.2.1",
     "@earendil-works/pi-agent-core": "0.84.4",
     "@earendil-works/pi-ai": "0.84.4",
     "@huggingface/transformers": "4.2.0",
