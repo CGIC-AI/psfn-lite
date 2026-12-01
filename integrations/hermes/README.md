@@ -552,3 +552,41 @@ Hermes:
   applied.
 - A dead process's open turn is settled when a standing process of the
   same profile starts. Until then, the bridge's host-turn timeout fails it.
+
+### Hosted Group Chat
+
+The Hermes hosted-room reader in revision `caafe5389a` exposes the committed
+public event log. To opt in, place `psfn-lite-room-bindings.json` in the
+participating local profile. Configure the corresponding standing credential
+as Lite's lifecycle room principal.
+
+```json
+{
+  "profile": "example",
+  "rooms": [
+    {"room_id": "selected-room-id", "member_id": "seated-member-id"}
+  ]
+}
+```
+
+Run the following with the profile's `HERMES_HOME`, deployed Hermes Python
+environment, and the Lite integration and Hermes source on `PYTHONPATH`.
+
+```sh
+python -m psfn_lite.room_events --initial-tail 32 --limit 64
+```
+
+The first invocation initializes each room at its current frontier, optionally
+including the last `--initial-tail` source positions. The initial tail cannot
+exceed the per-pass limit (1–100). Use `--room-id` to select one configured
+room. Schedule subsequent invocations with `--limit 64` from a service timer.
+They resume from the durable per-room cursor. A nonzero exit indicates a room
+failed to import; the next pass retries the unacknowledged event. Output
+contains room IDs and counts only.
+
+Only nonempty public text from committed `message.user` and `message.member`
+events is imported, preserving room-scoped authorship, time and event identity.
+Room membership, local authority and canonical Hermes session identity govern
+where Lite injects the bounded room history. Private turn context and Lite MCP
+tools stay confined to bound private turns. Adding the room owner to the
+private sender list does not grant room access.

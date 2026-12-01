@@ -17,6 +17,7 @@ CONFIG_FILE = "psfn-lite.json"
 HERMES_REVISIONS = (
     "f0187332d13679e2ace74d1f0eb399eb91a90571",
     "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19",
+    "caafe5389ae585ef77387a962aee05b1bcf17029",
 )
 
 _ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]*$")

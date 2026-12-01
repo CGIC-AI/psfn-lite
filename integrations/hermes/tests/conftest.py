@@ -59,7 +59,7 @@ def pytest_configure(config):
 
 def gateway_line() -> bool:
     """True on the Hermes 2bd378e line."""
-    return HERMES["revision"] == GATEWAY_REVISION
+    return HERMES["revision"] in (GATEWAY_REVISION, "caafe5389ae585ef77387a962aee05b1bcf17029")
 
 
 def _plugin_package(name: str) -> bool:

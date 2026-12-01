@@ -180,6 +180,20 @@ def test_an_unbound_sender_is_told_and_nothing_reaches_lite(profile, bridge):
     assert len(bridge.bodies("prepare")) == 1
 
 
+def test_room_with_the_private_sender_id_cannot_prepare_or_use_private_tools(profile, bridge):
+    write_profile(profile, bridge_url=bridge.url, senders=[
+        {"platform": "cli", "sender_id": ""}, {"platform": "bot_room", "sender_id": "owner"},
+    ])
+    load_provider()
+    fire("pre_llm_call", **turn())
+    assert fire("pre_llm_call", **turn(session="room-sess", turn_id="room-turn",
+                                      platform="bot_room", sender="owner")) == []
+    room = {"session_id": "room-sess", "turn_id": "room-turn"}
+    assert fire("pre_tool_call", tool_name="mcp__psfn_lite__memory", **room)[0]["action"] == "block"
+    assert fire("pre_tool_call", tool_name="unrelated", **room) == []
+    assert len(bridge.bodies("prepare")) == 1
+
+
 def test_an_undeliverable_settlement_is_kept_surfaced_and_retried_before_the_next_turn(profile, bridge):
     warnings = []
     provider = load_provider()

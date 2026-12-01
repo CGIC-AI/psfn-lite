@@ -41,6 +41,7 @@ class Ledger:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, SCHEMA_VERSION):
                 raise ValueError(f"psfn_lite ledger {self.path} has schema {version}, not {SCHEMA_VERSION}; deliver or move it aside")
+            db.execute("CREATE TABLE IF NOT EXISTS room_cursors (binding TEXT PRIMARY KEY, sequence INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS binding (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)")
             db.execute(
                 """CREATE TABLE IF NOT EXISTS events (
@@ -66,6 +67,16 @@ class Ledger:
                 yield db
         finally:
             db.close()
+
+    def room_cursor(self, binding: str, initialize: int) -> int:
+        with self._connect() as db:
+            db.execute("INSERT OR IGNORE INTO room_cursors VALUES (?, ?)", (binding, initialize))
+            return db.execute("SELECT sequence FROM room_cursors WHERE binding=?", (binding,)).fetchone()[0]
+
+    def advance_room_cursor(self, binding: str, previous: int, sequence: int) -> None:
+        with self._connect() as db:
+            db.execute("UPDATE room_cursors SET sequence=? WHERE binding=? AND sequence=?",
+                       (sequence, binding, previous))
 
     def record(self, kind: str, session_id: str, turn_id, error: str) -> int:
         """A diagnostic row: what failed, never chat text."""

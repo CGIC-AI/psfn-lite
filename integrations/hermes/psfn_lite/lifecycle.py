@@ -234,6 +234,17 @@ class Driver:
         # Subagents, the review fork and cron or flush agents never drive Lite.
         if not self._root(session_id, parent_session_id, platform):
             return None
+        if platform == "bot_room":
+            # The hook sender is the session owner. Authenticated room membership and
+            # session identity come from Hermes's hosted-room store, never from this prompt.
+            from .room_events import context_for_session
+            try:
+                context = context_for_session(self.ledger.path.parent.parent, session_id, self.install,
+                                              self.client, self.config.max_context_chars)
+            except Exception as error:
+                logger.error("Room-only continuity unavailable (%s)", type(error).__name__)
+                context = None
+            return {"context": context} if context else None
         # Sessions are linked only by a compression (on_session_switch) or a turn seen under a rotated id;
         # Hermes gives a root agent no parent session id, and a branch is another conversation.
         if not self.config.binds(platform or "", sender_id or ""):
