@@ -30,6 +30,7 @@ import {
   createDefaultObserverEvalSidecarSettings,
   createDefaultSessionTailCacheSettings,
   envCredential,
+  normalizeDecisionBackendSettings,
   type SubstrateConfig,
 } from './companion.ts';
 import type { LiteConfig } from './config.ts';
@@ -106,12 +107,15 @@ function donorCoreDefaults(): Record<string, unknown> {
   };
 }
 
-/** The owner's settings.json (the shipped seed until `init` copies it), scalar values only. */
-function settingsScalars(dataDir: string): Record<string, unknown> {
+/** Scalar settings and the core-validated decision policy from the same owner file. */
+function substrateSettings(dataDir: string): Record<string, unknown> {
   const owned = join(dataDir, 'settings.json');
   const path = existsSync(owned) ? owned : join(fileURLToPath(COMPANION_SEED_DIR), 'settings.seed.json');
   const raw = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-  return Object.fromEntries(Object.entries(raw).filter(([, value]) => value === null || typeof value !== 'object'));
+  return {
+    ...Object.fromEntries(Object.entries(raw).filter(([, value]) => value === null || typeof value !== 'object')),
+    ...(Object.hasOwn(raw, 'decisionBackend') ? { decisionBackend: normalizeDecisionBackendSettings(raw['decisionBackend']) } : {}),
+  };
 }
 
 /** The donor's seeded text-emotion model cache (config/settings.seed.json `textEmotionCacheDir`). */
@@ -144,7 +148,7 @@ export interface HostModelChoice {
 
 export function buildSubstrateConfig(config: LiteConfig, input: { readonly databaseUrl: string; readonly model: HostModelChoice }): SubstrateConfig {
   const { model } = input;
-  const settings = settingsScalars(config.dataDir);
+  const settings = substrateSettings(config.dataDir);
   return {
     ...donorCoreDefaults(),
     ...settings,

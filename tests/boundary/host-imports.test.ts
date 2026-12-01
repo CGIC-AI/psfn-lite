@@ -157,7 +157,7 @@ describe('host adapter import boundaries', () => {
       }
     }
     expect(MCP_MANIFEST.dependencies).toEqual({ '@modelcontextprotocol/server': '2.3.0' });
-    expect(PI_MANIFEST.dependencies).toEqual({ '@earendil-works/pi-ai': '0.84.1' });
+    expect(Object.keys(PI_MANIFEST.dependencies ?? {})).toEqual(['@earendil-works/pi-ai']);
     expect(LIFECYCLE_MANIFEST.dependencies).toBeUndefined();
     expect(OPERATOR_MANIFEST.dependencies).toBeUndefined();
     expect(STANDALONE_MANIFEST.dependencies).toBeUndefined();

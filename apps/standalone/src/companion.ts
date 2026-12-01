@@ -5,6 +5,8 @@
  */
 export {
   startCompanionRuntime,
+  createCompanionJevDecisionBackend,
+  normalizeDecisionBackendSettings,
   type CompanionRuntime,
   type StartCompanionRuntimeOptions,
   loadInnerLifeConfig,

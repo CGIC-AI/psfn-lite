@@ -1,7 +1,6 @@
 /**
- * Standalone configuration is explicit: every setting is required (the
- * embedding block alone has the donor's default), unknown
- * keys are refused, and secrets come from named environment variables whose
+ * Standalone configuration validates required and optional blocks, rejects
+ * unknown keys, and reads secrets from named environment variables whose
  * values are never echoed.
  */
 import { describe, expect, it } from 'vitest';
@@ -30,6 +29,16 @@ describe('standalone configuration', () => {
       mcp: null,
       lifecycle: null,
     });
+  });
+
+  it('keeps remote decisions optional and validates the explicit provider connection', () => {
+    expect(parseLiteConfig(document())).toMatchObject({ ok: true, value: { jev: null } });
+    const jev = { apiBaseUrl: 'https://example.test/api/v1', apiKeyEnv: 'DECISION_KEY' };
+    expect(parseLiteConfig({ ...document(), jev })).toMatchObject({ ok: true, value: { jev } });
+    expect(issuesOf({ ...document(), jev: { apiBaseUrl: 'https://inline:key@example.test/', apiKeyEnv: 'bad key' } })).toEqual([
+      'jev.apiBaseUrl must be an http(s) base URL without credentials, query or fragment',
+      'jev.apiKeyEnv must be an environment variable name',
+    ]);
   });
 
   it('refuses unknown keys and missing settings instead of falling back', () => {

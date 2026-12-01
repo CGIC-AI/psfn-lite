@@ -17,6 +17,7 @@ import {
   loadInnerLifeConfig,
   resolveRuntimePathSnapshotFromConfig,
   startCompanionRuntime,
+  createCompanionJevDecisionBackend,
   type AgentResponse,
   type CompanionRuntime,
   type EmbeddingRuntimeProvider,
@@ -190,6 +191,22 @@ export async function createLiteRuntime(input: {
         registry,
       },
     });
+    const decisions = substrateConfig.decisionBackend;
+    const usesJev = decisions !== undefined && (decisions.mode !== 'local'
+      || Object.values(decisions.sites).some((site) => site.enabled !== false && site.mode !== undefined && site.mode !== 'local'));
+    let remoteDecisionBackend: StartCompanionRuntimeOptions['remoteDecisionBackend'];
+    if (usesJev) {
+      if (config.jev === null) throw new Error('settings.json decisionBackend requests Jev: configure jev in lite.json');
+      const apiKey = env[config.jev.apiKeyEnv]?.trim();
+      if (!apiKey) throw new Error(`environment variable ${config.jev.apiKeyEnv} is not set`);
+      remoteDecisionBackend = createCompanionJevDecisionBackend({
+        config: substrateConfig,
+        companionId: config.companionId,
+        usageRecorder: modelUsage,
+        apiKey,
+        apiBaseUrl: config.jev.apiBaseUrl,
+      });
+    }
     companion = await startCompanionRuntime({
       config: substrateConfig,
       // The donor read WORKSPACE_PATH (and its logs and temp roots) from the environment of its fleet startup (cut); Lite names them in its config.
@@ -201,6 +218,7 @@ export async function createLiteRuntime(input: {
       innerLife,
       providerRuntime: companionProviderRuntimeOf(model.value) as unknown as ProviderRuntime,
       modelUsageRecorder: modelUsage,
+      ...(remoteDecisionBackend === undefined ? {} : { remoteDecisionBackend }),
       ...hostEmbeddingProvider(config, overrides),
       ...(overrides.textEmotionClassifier === undefined ? {} : { textEmotionClassifier: overrides.textEmotionClassifier }),
       sessionIntegrityProvider,

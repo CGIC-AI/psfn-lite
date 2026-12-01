@@ -9,6 +9,8 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SEED_FILES } from '../../apps/standalone/src/index.ts';
@@ -57,6 +59,59 @@ describe.skipIf(dockerTestsOptedOut('standalone CLI'))('standalone CLI', () => {
     const seen = calls.find((messages) => messages.includes('MARK-2')) ?? '';
     expect(seen).toContain('I keep bees on the roof garden.');
     expect(seen).toContain('Bees on a roof, how lovely.');
+  }, RUNTIME_TIMEOUT_MS);
+
+  it('routes an enabled retrieval decision to Jev while the host model answers the turn', async () => {
+    const seen: { path: string | undefined; auth: string | undefined; body: unknown }[] = [];
+    const server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (chunk: Buffer) => { body += chunk.toString(); });
+      req.on('end', () => {
+        seen.push({ path: req.url, auth: req.headers.authorization, body: JSON.parse(body) });
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          model: 'typesafe/jev-1.13-20260917',
+          answers: { time_scoped: { type: 'noul', noul: 0.05 } },
+          usage: { input_tokens: 20, output_tokens: 5, cost: 0.00001 },
+        }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const install = await lite.install((doc) => {
+        doc.jev = { apiBaseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, apiKeyEnv: 'LITE_JEV_KEY' };
+      });
+      const path = join(install.dataDir, 'settings.json');
+      const settings = JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>;
+      await writeFile(path, JSON.stringify({
+        ...settings,
+        activeMemoryRetrievalMode: 'inline',
+        activeMemoryInlineBudgetMs: 5000,
+        decisionBackend: {
+          mode: 'local', localQuestionMode: 'combined',
+          jev: { model: 'typesafe/jev-1.13', timeoutMs: 3000, maxRequestChars: 96000 },
+          sites: { 'memory.query_intent': { enabled: true, mode: 'jev', threshold: 0.8, latencyBudgetMs: 4000 } },
+        },
+      }));
+      await expect(lite.start(install, () => null)).rejects.toThrow('LITE_JEV_KEY is not set');
+      install.env['LITE_JEV_KEY'] = 'local-endpoint-key';
+      const fact = 'Robin grows blue basil in a window box.';
+      const { runtime } = await lite.start(install, (call) => {
+        if (call.lastUser.includes('Save this basil fact') && call.context.messages.at(-1)?.role === 'user') {
+          return { toolCalls: [{ name: 'memory', arguments: { action: 'write', text: fact, type: 'semantic' } }] };
+        }
+        return 'Blue basil.';
+      });
+      await runtime.converse('Save this basil fact');
+      const reply = await runtime.converse('Which herb grows in the window box?');
+      expect(reply.content).toBe('Blue basil.');
+      expect(seen).toContainEqual(expect.objectContaining({
+        path: '/api/alpha/decisions', auth: 'Bearer local-endpoint-key',
+        body: expect.objectContaining({ model: 'typesafe/jev-1.13', questions: expect.objectContaining({ time_scoped: expect.any(Object) }) }),
+      }));
+      expect(Object.entries(runtime.modelUsage().byModel).some(([model, totals]) => model.includes('typesafe/jev-1.13') && totals.calls > totals.failures)).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   }, RUNTIME_TIMEOUT_MS);
 
   it('runs the real process entry: a missing secret is named, never shown, and an unreadable config is refused', async () => {

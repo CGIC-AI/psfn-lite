@@ -29,6 +29,7 @@ export function liteConfigDocument(dataDir: string, companionId: string) {
     operator: { userId: 'robin', displayName: 'Robin' },
     contacts: [{ key: 'sam', displayName: 'Sam', trust: 'regular' }],
     postgres: { urlEnv: DATABASE_URL_ENV },
+    jev: undefined as { apiBaseUrl: string; apiKeyEnv: string } | undefined,
     model: { provider: 'faux', modelId: 'faux-1', apiKeyEnv: null, maxOutputTokens: 1024 },
     // The tests hand the core their own port for this model (deterministicEmbeddings); the donor api provider the block names
     // points at a port nothing listens on, so a start without that port fails at the donor's startup warmup, never embeds.

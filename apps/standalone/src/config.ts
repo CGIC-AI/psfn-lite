@@ -38,6 +38,8 @@ export interface LiteConfig {
   /** Further contacts a principal binding may name. */
   readonly contacts: readonly LiteContact[];
   readonly postgres: { readonly urlEnv: string };
+  /** OpenRouter connection for typed Jev decisions. Routing is owned by settings.json. */
+  readonly jev: { readonly apiBaseUrl: string; readonly apiKeyEnv: string } | null;
   readonly model: {
     readonly provider: string;
     readonly modelId: string;
@@ -195,7 +197,7 @@ class Reader {
 
 const ROOT_KEYS = ['companionId', 'dataDir', 'workspaceDir', 'characterCardPath', 'operator', 'contacts', 'postgres', 'model', 'sessionIntegrity', 'mcp', 'lifecycle'];
 /** Settings with a donor default when left out. */
-const OPTIONAL_ROOT_KEYS = ['embedding', 'garden'];
+const OPTIONAL_ROOT_KEYS = ['embedding', 'garden', 'jev'];
 /** The donor's embedding provider kinds (faculties/memory/embedding.ts `EmbeddingProviderKind`). */
 export const EMBEDDING_PROVIDER_KINDS = ['transformers', 'ollama', 'api'] as const;
 
@@ -240,6 +242,7 @@ export function parseLiteConfig(raw: unknown): Result<LiteConfig> {
     maxOutputTokens: md.integer('maxOutputTokens', 1, 1_000_000),
   };
 
+  const jev = parseJev(root);
   const embedding = parseEmbedding(root, dataDir);
 
   const si = root.child('sessionIntegrity', ['kind']);
@@ -252,7 +255,19 @@ export function parseLiteConfig(raw: unknown): Result<LiteConfig> {
   const garden = parseGarden(root, issues);
 
   if (issues.length > 0) return invalid(...issues);
-  return ok({ companionId, dataDir, workspaceDir, characterCardPath, operator, contacts, postgres, model, embedding, sessionIntegrity, mcp, lifecycle, garden });
+  return ok({ companionId, dataDir, workspaceDir, characterCardPath, operator, contacts, postgres, model, jev, embedding, sessionIntegrity, mcp, lifecycle, garden });
+}
+
+function parseJev(root: Reader): LiteConfig['jev'] {
+  if (root.value('jev') == null) return null;
+  const reader = root.child('jev', ['apiBaseUrl', 'apiKeyEnv']);
+  const apiBaseUrl = reader.string('apiBaseUrl');
+  const url = URL.parse(apiBaseUrl);
+  if (apiBaseUrl && (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')
+    || url.username || url.password || url.search || url.hash)) {
+    root.issues.push('jev.apiBaseUrl must be an http(s) base URL without credentials, query or fragment');
+  }
+  return { apiBaseUrl, apiKeyEnv: reader.envName('apiKeyEnv') };
 }
 
 /**

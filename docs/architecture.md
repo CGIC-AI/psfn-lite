@@ -61,7 +61,7 @@ subsystems out ([conformance](conformance.md)).
    automata; `memory.delete` still only proposes (see Hermes, below).
 3. It builds the substrate config the way the donor's `loadAgentConfig` did
    (`substrate-config.ts`): the donor's core defaults, then the scalar
-   `settings.json` values, then the host's model, embedding, database and
+   `settings.json` values and the validated `decisionBackend` policy, then the host's model, embedding, database and
    paths. Defaults of cut subsystems are not set. A relative
    `textEmotionCacheDir` (the seed's `models/transformers`) or embedding
    `cacheDir` resolves under `dataDir`, never the working directory.
@@ -80,6 +80,52 @@ subsystems out ([conformance](conformance.md)).
    memory deletion approval port (`HostMemoryDeletionApprovals`,
    `packages/lifecycle/src/memory-deletion.ts`). Without one, the donor
    `memory` tool's delete answers "not configured".
+
+   For typed decisions, set `decisionBackend` in `dataDir/settings.json`
+   using the Core policy schema. When the global mode or an enabled site
+   selects `jev` or `shadow`, supply the connection in `lite.json`:
+
+   ```json
+   {
+     "jev": {
+       "apiBaseUrl": "https://openrouter.ai/api/v1",
+       "apiKeyEnv": "OPENROUTER_API_KEY"
+     }
+   }
+   ```
+
+   For example, merge this policy into the existing `settings.json` to
+   enable Jev for memory query intent while keeping other decisions local:
+
+   ```json
+   {
+     "decisionBackend": {
+       "mode": "local",
+       "localQuestionMode": "combined",
+       "jev": {
+         "model": "typesafe/jev-1.13",
+         "timeoutMs": 1500,
+         "maxRequestChars": 96000
+       },
+       "sites": {
+         "memory.query_intent": {
+           "enabled": true,
+           "mode": "jev",
+           "threshold": 0.8,
+           "latencyBudgetMs": 1500
+         }
+       }
+     }
+   }
+   ```
+
+   Reload the standalone process after changing either file. Core sends
+   eligible decisions to OpenRouter's Decisions API and records model usage.
+   Core's private sites stay local. The free-time chooser and spawned
+   in-core workers use the model configured in Lite's `model` block.
+   Lite's in-memory usage recorder cannot enforce a restart-safe daily
+   ceiling, so the Core backend declines remote decisions if a daily
+   ceiling is configured without a durable spend query.
 
    Session integrity: with `sessionIntegrity: keyring`, every session
    journal entry carries the donor HMAC chain over the keyring in the
