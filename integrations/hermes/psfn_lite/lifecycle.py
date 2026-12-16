@@ -66,6 +66,7 @@ import secrets
 import threading
 
 from .automata import AutomataHost
+from .free_time import QUIET_HOURS_BLOCKED_TOOLS, FreeTimeHost
 from . import toolchoice
 from .bridge import BridgeClient, BridgeError
 from .config import NON_INTERACTIVE_PLATFORMS, Config
@@ -189,19 +190,22 @@ def host_instance() -> str:
 
 
 class Driver:
-    def __init__(self, config: Config, ledger: Ledger, client: BridgeClient, *, instance: str, install: str, notify):
+    def __init__(self, config: Config, ledger: Ledger, client: BridgeClient, *, instance: str, install: str, notify, home: str = ""):
         self.config = config
         self.ledger = ledger
         self.client = client
         self.instance = instance
         #: The Hermes install id (config.hermes_install_id); Lite serves the install it is bound to.
         self.install = install
+        self.home = home
         self._notify = notify
         self._lock = threading.RLock()
         #: Hermes session id -> Lite turn ids prepared in it (inherited across a compression's session rotation).
         self._turns = {}
         #: Hermes turn id -> the open Lite turn ({turn, session, reply, prepare, row, choice, choice_fresh, misses, ended, settled}).
         self._open = {}
+        #: Hermes session id -> active hosted free-time run state.
+        self._free_time_runs = {}
         #: Hermes session id -> the session it continues after a compression.
         self._parents = {}
         #: Hermes turn ids settled as unfinished, so a late on_session_end is reported, not ignored.
@@ -214,6 +218,35 @@ class Driver:
         self.delivery = Delivery(client, ledger, instance=instance, fail=self._fail, notice=self._notice)
         #: Hosted automata: the companion's automata claimed at the start of a bound root turn and run as this Hermes's subagents.
         self.automata = None if config.automata is None else AutomataHost(client, instance=instance, claim_limit=config.automata.claim_limit, notify=notify)
+        #: Hosted free-time parent turns: Lite-initiated idle and quiet-hours turns executed on this bound Hermes profile.
+        self.free_time = (
+            None
+            if config.free_time is None
+            else FreeTimeHost(
+                client,
+                home=home,
+                instance=instance,
+                install=install,
+                poll_interval_seconds=config.free_time.poll_interval_seconds,
+                max_iterations=config.free_time.max_iterations,
+                driver=self,
+                notify=notify,
+            )
+        )
+
+    def register_free_time_run(self, session_id: str, run) -> None:
+        with self._lock:
+            self._free_time_runs[session_id] = run
+
+    def unregister_free_time_run(self, session_id: str) -> None:
+        with self._lock:
+            self._free_time_runs.pop(session_id, None)
+
+    def _free_time_run(self, session_id):
+        if not isinstance(session_id, str) or not session_id:
+            return None
+        with self._lock:
+            return self._free_time_runs.get(session_id)
 
     # -- hooks ---------------------------------------------------------------
 
@@ -231,6 +264,10 @@ class Driver:
                 self._link(new_session_id, parent_session_id)
 
     def pre_llm_call(self, session_id="", turn_id="", user_message="", parent_session_id="", platform="", sender_id="", **_):
+        # Hosted free-time parent turn claimed from Lite: inject its claimed context without calling prepare.
+        free_run = self._free_time_run(session_id)
+        if free_run is not None:
+            return {"context": render_context(free_run.context, limit=self.config.max_context_chars)}
         # Subagents, the review fork and cron or flush agents never drive Lite.
         if not self._root(session_id, parent_session_id, platform):
             return None
@@ -244,6 +281,9 @@ class Driver:
         if not isinstance(turn_id, str) or not turn_id or not isinstance(session_id, str) or not session_id:
             self._fail("prepare", session_id or "", None, "Hermes gave the turn no session or turn id")
             return {"context": block(_NOTE, "This turn could not be recorded in your PSFN Lite continuity (Hermes gave it no turn identity).")}
+        if self.free_time is not None:
+            # Foreground user turns always preempt locally running hosted free time immediately.
+            self.free_time.preempt_for_foreground()
         warnings = self._sweep(session_id, keep=turn_id, why="Hermes started the next turn of the conversation")
         warnings += self.retry_settlements()
         with self._lock:
@@ -308,6 +348,18 @@ class Driver:
         if not isinstance(tool_name, str):
             return None
         lite = tool_name.startswith(self.config.tool_prefix)
+        free_run = self._free_time_run(session_id)
+        if free_run is not None:
+            free_run.record_attempted(tool_name)
+            if free_run.ended is not None:
+                free_run.record_denied(tool_name)
+                return {"action": "block", "message": turn_over_text(free_run.ended)}
+            if free_run.trigger == "quiet_hours" and tool_name in QUIET_HOURS_BLOCKED_TOOLS:
+                free_run.record_denied(tool_name)
+                return {"action": "block", "message": "BLOCKED: outward messaging is not permitted during quiet-hours free time."}
+            if not lite or not self._is_memory_delete(tool_name, args):
+                return None
+            return self._memory_delete_approval_directive(args, turn_id=None, tool_call_id=None)
         entry = self._entry(turn_id, session_id)
         if entry is None:
             if not lite:
@@ -324,6 +376,9 @@ class Driver:
             return {"action": "block", "message": miss}
         if not lite or not self._is_memory_delete(tool_name, args):
             return None
+        return self._memory_delete_approval_directive(args, turn_id=turn_id, tool_call_id=tool_call_id)
+
+    def _memory_delete_approval_directive(self, args, *, turn_id, tool_call_id):
         memory_id = _memory_id(args)
         category = args.get("justification_category")
         category = category if isinstance(category, str) else ""
@@ -331,8 +386,9 @@ class Driver:
         explanation = explanation if isinstance(explanation, str) else ""
         shown = explanation if len(explanation) <= _EXPLANATION_SHOWN else explanation[:_EXPLANATION_SHOWN] + "..."
         digest = hashlib.sha256(f"{memory_id}\n{category}\n{explanation}".encode("utf-8")).hexdigest()[:12]
-        with self._lock:
-            self._deletions[self._call_key(turn_id, tool_call_id)] = memory_id
+        if turn_id is not None and tool_call_id is not None:
+            with self._lock:
+                self._deletions[self._call_key(turn_id, tool_call_id)] = memory_id
         return {
             "action": "approve",
             "message": (
@@ -351,6 +407,14 @@ class Driver:
         a blocked call never reached Lite and moves nothing. A call Lite refused because the companion's turn is over
         ends the plugin's side of the turn too.
         """
+        free_run = self._free_time_run(session_id)
+        if free_run is not None:
+            free_run.record_post_tool(tool_name, status, result)
+            if isinstance(tool_name, str) and tool_name.startswith(self.config.tool_prefix) and status != "blocked":
+                reason = _turn_over_reason(result)
+                if reason is not None:
+                    free_run.mark_ended(reason)
+            return
         if not isinstance(tool_name, str) or not tool_name.startswith(self.config.tool_prefix):
             return
         current = self._entry(turn_id, session_id)
@@ -388,6 +452,11 @@ class Driver:
 
     def llm_request(self, request=None, turn_id="", session_id="", api_mode="", provider="", base_url="", **_):
         """Hermes's llm_request middleware: the provider request rewritten for the donor's tool choice of this model call."""
+        free_run = self._free_time_run(session_id)
+        if free_run is not None and isinstance(request, dict):
+            if free_run.ended is not None:
+                return self._without_tools({"session": session_id}, request, api_mode, provider, base_url, free_run.ended)
+            return None
         entry = self._entry(turn_id, session_id)
         if entry is None or not isinstance(request, dict):
             return None
@@ -421,12 +490,21 @@ class Driver:
         return {"request": rewritten, "source": "psfn_lite", "reason": "the companion's explicit tool request", "name": "psfn_lite_tool_choice"}
 
     def post_llm_call(self, session_id="", turn_id="", assistant_response=None, **_):
+        free_run = self._free_time_run(session_id)
+        if free_run is not None:
+            if isinstance(assistant_response, str) and assistant_response.strip():
+                free_run.set_reply(assistant_response)
+            return
         entry = self._entry(turn_id, session_id)
         if entry is not None and isinstance(assistant_response, str) and assistant_response.strip():
             with self._lock:
                 entry["reply"] = assistant_response
 
     def on_session_end(self, session_id="", turn_id="", completed=False, failed=False, interrupted=False, turn_exit_reason="", **_):
+        free_run = self._free_time_run(session_id)
+        if free_run is not None:
+            free_run.set_session_end(completed=completed, failed=failed, interrupted=interrupted, reason=turn_exit_reason)
+            return
         entry = self._entry(turn_id, session_id)
         with self._lock:
             if entry is not None:
@@ -445,6 +523,8 @@ class Driver:
 
     def on_session_finalize(self, session_id="", **_):
         """Hermes closed the session (exit, /new, expiry): a turn still open in it never reported its end."""
+        if self._free_time_run(session_id) is not None:
+            return
         if isinstance(session_id, str) and session_id:
             self._sweep(session_id, keep=None, why="Hermes closed the session")
 

@@ -51,6 +51,14 @@ class Automata:
 
 
 @dataclass(frozen=True)
+class FreeTime:
+    #: How long a long-poll claim waits / how often the host checks for Lite-initiated free-time turns.
+    poll_interval_seconds: float
+    #: Maximum Hermes agent iterations per hosted free-time parent turn (enforced against Lite's policy).
+    max_iterations: int
+
+
+@dataclass(frozen=True)
 class Garden:
     """The light Garden the dashboard backend proxies to (dashboard/plugin_api.py): Lite's operator API."""
 
@@ -75,6 +83,8 @@ class Config:
     automata: "Automata | None"
     #: The light Garden behind the dashboard backend, or None for no Garden.
     garden: "Garden | None"
+    #: Hosted free-time parent turns on this profile, or None to keep free time off this host.
+    free_time: "FreeTime | None" = None
 
     def credential(self) -> str:
         """The bridge credential from this profile's secret scope (agent.secret_scope.get_secret, fail-closed in a multiplexing gateway)."""
@@ -90,7 +100,7 @@ class Config:
     @classmethod
     def parse(cls, values) -> "Config":
         fields = ("bridge_url", "credential_env", "mcp_server", "senders", "timeout_seconds", "max_context_chars", "automata", "garden")
-        _exact(values, fields, "config")
+        _exact(values, fields, "config", optional=("free_time",))
         url = values["bridge_url"]
         if not isinstance(url, str) or not re.match(r"^https?://[^\s/]+(/[^\s]*)?$", url) or not url.rstrip("/").endswith("/lifecycle/v1"):
             raise ConfigError("bridge_url must be the http(s) URL of the Lite lifecycle bridge, ending in /lifecycle/v1")
@@ -126,7 +136,8 @@ class Config:
                 raise ConfigError("automata.claim_limit must be an integer from 1 to 8")
             automata = Automata(claim_limit)
         garden = _garden(values["garden"], env)
-        return cls(url.rstrip("/"), env, server, tuple(parsed), float(timeout), limit, automata, garden)
+        free_time = _free_time(values.get("free_time"))
+        return cls(url.rstrip("/"), env, server, tuple(parsed), float(timeout), limit, automata, garden, free_time)
 
     @classmethod
     def load(cls, hermes_home) -> "Config":
@@ -219,10 +230,24 @@ def _scoped_secret(name: str, what: str) -> str:
     return value
 
 
-def _exact(raw, fields, at: str) -> None:
+def _free_time(raw) -> "FreeTime | None":
+    if raw is None:
+        return None
+    _exact(raw, ("poll_interval_seconds", "max_iterations"), "free_time")
+    interval = raw["poll_interval_seconds"]
+    if type(interval) not in (int, float) or not 0 < interval <= 300:
+        raise ConfigError("free_time.poll_interval_seconds must be a number from 0 to 300")
+    max_iterations = raw["max_iterations"]
+    if type(max_iterations) is not int or not 1 <= max_iterations <= 1000:
+        raise ConfigError("free_time.max_iterations must be an integer from 1 to 1000")
+    return FreeTime(float(interval), max_iterations)
+
+
+def _exact(raw, fields, at: str, *, optional=()) -> None:
     if not isinstance(raw, dict):
         raise ConfigError(f"{at} must be an object")
-    unknown = sorted(set(raw) - set(fields))
+    allowed = set(fields) | set(optional)
+    unknown = sorted(set(raw) - allowed)
     missing = [f for f in fields if f not in raw]
     if unknown:
         raise ConfigError(f"{at} has unknown fields: {', '.join(unknown)}")

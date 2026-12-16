@@ -104,10 +104,12 @@ def driver(home: str = None) -> Driver:
         config = Config.load(home)
         client = BridgeClient(config.bridge_url, config.credential(), config.timeout_seconds)
         built = Driver(config, Ledger(home, bridge_url=config.bridge_url), client, instance=host_instance(), install=hermes_install_id(),
-                       notify=lambda message: notify(message, home))
+                       notify=lambda message: notify(message, home), home=home)
         _drivers[home] = built
         # Turns an exited process of this profile left open are settled before this process prepares any.
         built.delivery.recover()
+        if built.free_time is not None:
+            built.free_time.start()
         return built
 
 
@@ -236,6 +238,9 @@ def register_tools(ctx) -> None:
 
 def reset_for_tests() -> None:
     with _lock:
+        for drv in _drivers.values():
+            if drv.free_time is not None:
+                drv.free_time.stop(timeout=2.0)
         for handle in _handles.values():
             dispose = getattr(handle, "dispose", None)
             if callable(dispose):

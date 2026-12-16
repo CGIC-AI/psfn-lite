@@ -32,15 +32,16 @@ class BridgeClient:
         self._credential = credential
         self._timeout = timeout
 
-    def call(self, route: str, body: dict) -> dict:
+    def call(self, route: str, body: dict, *, timeout: float = None) -> dict:
         request = urllib.request.Request(
             f"{self._url}/{route}",
             data=json.dumps(body).encode("utf-8"),
             method="POST",
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._credential}"},
         )
+        effective_timeout = self._timeout if timeout is None else max(self._timeout, float(timeout))
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            with urllib.request.urlopen(request, timeout=effective_timeout) as response:
                 return _decode(response.read())
         except urllib.error.HTTPError as error:
             raise _classify(error.code, error.read()) from None
