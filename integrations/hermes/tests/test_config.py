@@ -38,6 +38,10 @@ def test_a_complete_config_parses():
         ({"garden": {"url": "http://127.0.0.1:7414/api", "credential_env": "PSFN_LITE_GARDEN_TOKEN", "timeout_seconds": 30}}, "garden.url"),
         ({"garden": {"url": "http://127.0.0.1:7414", "credential_env": "PSFN_LITE_TOKEN", "timeout_seconds": 30}}, "not the bridge credential"),
         ({"garden": {"url": "http://127.0.0.1:7414", "credential_env": "PSFN_LITE_GARDEN_TOKEN", "timeout_seconds": 0}}, "garden.timeout_seconds"),
+        ({"free_time": {}}, "free_time is missing required fields: poll_interval_seconds, max_iterations"),
+        ({"free_time": {"poll_interval_seconds": 0, "max_iterations": 10}}, "free_time.poll_interval_seconds"),
+        ({"free_time": {"poll_interval_seconds": 2, "max_iterations": 0}}, "free_time.max_iterations"),
+        ({"free_time": {"poll_interval_seconds": 2, "max_iterations": 10, "extra": 1}}, "free_time has unknown fields: extra"),
     ],
 )
 def test_a_malformed_config_is_refused_by_field(change, message):
@@ -60,6 +64,13 @@ def test_the_garden_is_off_unless_configured(monkeypatch):
     assert (garden.url, garden.credential_env, garden.timeout_seconds) == ("http://127.0.0.1:7414", "PSFN_LITE_GARDEN_TOKEN", 20.0)
     monkeypatch.setenv("PSFN_LITE_GARDEN_TOKEN", "g" * 40)
     assert garden.credential() == "g" * 40
+
+
+def test_hosted_free_time_is_off_unless_configured():
+    assert Config.parse(VALID).free_time is None
+    assert Config.parse({**VALID, "free_time": None}).free_time is None
+    ft = Config.parse({**VALID, "free_time": {"poll_interval_seconds": 2.5, "max_iterations": 25}}).free_time
+    assert (ft.poll_interval_seconds, ft.max_iterations) == (2.5, 25)
 
 
 def test_a_missing_field_is_named():

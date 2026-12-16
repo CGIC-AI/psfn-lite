@@ -81,14 +81,14 @@ def plugin_module(name: str, package: str = None):
     return sys.modules[f"{package}.{name}" if name else package]
 
 
-def write_profile(home: Path, *, bridge_url: str, memory_enabled=False, checkpoint_required=True, senders=None, mcp_url=None, automata=None, install_id=INSTALL_ID, garden=None) -> None:
+def write_profile(home: Path, *, bridge_url: str, memory_enabled=False, checkpoint_required=True, senders=None, mcp_url=None, automata=None, install_id=INSTALL_ID, garden=None, free_time=None) -> None:
     (home / "plugins").mkdir(parents=True, exist_ok=True)
     # The profile is the Hermes root here (HERMES_HOME outside profiles/), where Hermes keeps its install id.
     if install_id is not None:
         (home / "install_id").write_text(install_id + "\n")
     # As the install tool installs it (install_plugin.py): never the Desktop half.
     install_plugin(home)
-    (home / "psfn-lite.json").write_text(json.dumps({
+    payload = {
         "bridge_url": bridge_url,
         "credential_env": CREDENTIAL_ENV,
         "mcp_server": "psfn_lite",
@@ -97,7 +97,10 @@ def write_profile(home: Path, *, bridge_url: str, memory_enabled=False, checkpoi
         "max_context_chars": 9000,
         "automata": automata,
         "garden": garden,
-    }))
+    }
+    if free_time is not None:
+        payload["free_time"] = free_time
+    (home / "psfn-lite.json").write_text(json.dumps(payload))
     (home / "config.yaml").write_text(
         "memory:\n  provider: psfn_lite\n"
         f"  memory_enabled: {'true' if memory_enabled else 'false'}\n  user_profile_enabled: false\n"

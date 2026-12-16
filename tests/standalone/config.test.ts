@@ -96,6 +96,26 @@ describe('standalone configuration', () => {
     ]);
   });
 
+  it('reads the hosted free-time policy strictly, and leaves it null by default', () => {
+    const listen = { host: '127.0.0.1', port: 0, allowedHosts: null };
+    const mcp = { ...listen, bindings: [{ principal: 'p', credential: { env: 'P' }, contact: 'operator' }] };
+    const base = { ...listen, hermesInstallId: INSTALL_ID, hostTurnTimeoutMs: 60_000, automata: null };
+    const omitted = parseLiteConfig({ ...document(), mcp, lifecycle: base });
+    if (!omitted.ok) throw new Error(JSON.stringify(omitted.error));
+    expect(omitted.value.lifecycle?.freeTime).toBeNull();
+    const policy = { claimTimeoutMs: 15_000, turnTimeoutMs: 180_000, leaseMs: 30_000, maxIterations: 25 };
+    const parsed = parseLiteConfig({ ...document(), mcp, lifecycle: { ...base, freeTime: policy } });
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    expect(parsed.value.lifecycle?.freeTime).toEqual(policy);
+    expect(parseLiteConfig({ ...document(), mcp, lifecycle: { ...base, freeTime: null } })).toMatchObject({ ok: true, value: { lifecycle: { freeTime: null } } });
+    expect(issuesOf({ ...document(), mcp, lifecycle: { ...base, freeTime: { claimTimeoutMs: 500, turnTimeoutMs: 60_000, extra: true } } })).toEqual([
+      'lifecycle.freeTime.extra is not a known setting',
+      'lifecycle.freeTime.leaseMs is required',
+      'lifecycle.freeTime.maxIterations is required',
+      'lifecycle.freeTime.claimTimeoutMs must be an integer from 1000 to 86400000',
+    ]);
+  });
+
   it('reads the light Garden block strictly, and leaves it off without one', () => {
     expect(parseLiteConfig(document())).toMatchObject({ ok: true, value: { garden: null } });
     const garden = {

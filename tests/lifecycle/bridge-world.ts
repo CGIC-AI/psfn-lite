@@ -5,7 +5,7 @@
  * the config names the variables, never the values.
  */
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import type { LiteRuntime } from '../../apps/standalone/src/index.ts';
+import type { LiteDiagnostic, LiteRuntime } from '../../apps/standalone/src/index.ts';
 import type { Script } from '../support/faux-model.ts';
 import { beforeAll } from 'vitest';
 import { HERMES_TEST_INSTALL_ID, RUNTIME_TIMEOUT_MS, newCredential, useLiteWorld } from '../support/lite-world.ts';
@@ -24,6 +24,7 @@ export interface BridgeWorld {
   /** The light Garden and its own operator credential, when the world mounts it (`garden: true`). */
   readonly garden: { readonly url: string; readonly credential: string } | null;
   readonly model: { readonly calls: readonly { readonly lastUser: string }[] };
+  readonly diagnostics: readonly LiteDiagnostic[];
   /** The install's data directory and environment (the session keyring among it). */
   readonly install: { readonly dataDir: string; readonly env: Readonly<Record<string, string>> };
 }
@@ -33,6 +34,10 @@ export interface BridgeWorldOptions {
   readonly hostTurnTimeoutMs?: number;
   /** The lifecycle config's hosted automata policy; default null (automata run in core). */
   readonly automata?: { readonly maxAttempts: number; readonly leaseMs: number; readonly maxIterations: number } | null;
+  /** The lifecycle config's hosted free-time policy; default null (free time runs in core). */
+  readonly freeTime?: { readonly claimTimeoutMs: number; readonly turnTimeoutMs: number; readonly leaseMs: number; readonly maxIterations: number } | null;
+  /** Optional mutation of seeded owner files in dataDir before the runtime starts. */
+  readonly editDataDir?: (dataDir: string) => Promise<void>;
   /** The pi-ai API the world's faux model reports (tests/support/faux-model.ts FauxModelOptions). */
   readonly modelApi?: string;
   /** Mounts the light Garden (seam S8) with its own credential bound to the operator. */
@@ -71,20 +76,22 @@ export function useBridgeWorld(script: Script, options: BridgeWorldOptions = {})
         hostTurnTimeoutMs: options.hostTurnTimeoutMs ?? 60_000,
         hermesInstallId: HERMES_TEST_INSTALL_ID,
         automata: options.automata ?? null,
+        ...(options.freeTime === undefined ? {} : { freeTime: options.freeTime }),
       };
       if (gardenCredential !== null) {
         document.garden = { host: '127.0.0.1', port: 0, allowedHosts: null, maxBodyBytes: 65_536, recentTurnLimit: 12,
           bindings: [{ principal: GARDEN_PRINCIPAL, credential: { env: GARDEN_ENV }, contact: 'operator' }] };
       }
     });
+    if (options.editDataDir !== undefined) await options.editDataDir(install.dataDir);
     if (gardenCredential !== null) install.env[GARDEN_ENV] = gardenCredential;
     Object.assign(install.env, Object.fromEntries(Object.entries(credentials).map(([p, c]) => [envName(p), c])));
-    const { runtime, model } = await lite.start(install, script, options.modelApi === undefined ? {} : { api: options.modelApi });
+    const { runtime, model, diagnostics } = await lite.start(install, script, options.modelApi === undefined ? {} : { api: options.modelApi });
     const { mcpUrl, lifecycleUrl, gardenUrl } = runtime.transports;
     if (mcpUrl === null || lifecycleUrl === null) throw new Error('transports were not mounted');
     if ((gardenCredential === null) !== (gardenUrl === null)) throw new Error('the Garden was not mounted as configured');
     const garden = gardenUrl === null || gardenCredential === null ? null : { url: gardenUrl, credential: gardenCredential };
-    return { runtime, credentials, mcpUrl, lifecycleUrl, garden, model, install: { dataDir: install.dataDir, env: install.env } };
+    return { runtime, credentials, mcpUrl, lifecycleUrl, garden, model, diagnostics, install: { dataDir: install.dataDir, env: install.env } };
   }
 }
 
