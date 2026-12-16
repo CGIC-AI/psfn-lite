@@ -13,6 +13,7 @@ import type { AddressInfo } from 'node:net';
 import { bearerCredential, invalid, ok, publicError, unavailable, type HostError, type Result } from './mcp.ts';
 import type { HostTurnBridge } from './bridge.ts';
 import type { HostedAttemptRefusal, HostedAutomataExecutor, HostedResult } from './companion.ts';
+import type { HostedFreeTimeExecutor, HostedFreeTimeRefusal, HostedFreeTimeResult } from './free-time.ts';
 import type { HostMemoryDeletionApprovals } from './memory-deletion.ts';
 import {
   parseMemoryDeletionApprove,
@@ -21,10 +22,14 @@ import {
   parseAutomataClaim,
   parseAutomataReport,
   parseCheckpoint,
+  parseFreeTimeClaim,
+  parseFreeTimeRun,
+  parseFreeTimeSettle,
   parsePrepare,
   parseSettle,
   parseToolChoice,
   renderContext,
+  renderFreeTimeClaim,
   renderToolChoice,
 } from './wire.ts';
 
@@ -67,6 +72,13 @@ export interface LifecycleBridgeOptions {
    */
   readonly memoryDeletion?: HostMemoryDeletionApprovals | null;
   readonly primaryAdmits?: (principal: string) => boolean;
+  /**
+   * Hosted free-time parent turns: the routes `free-time/claim`,
+   * `free-time/heartbeat`, `free-time/tool-choice` and `free-time/settle`
+   * exist only when it is set. Only principals `primaryAdmits` admits (bound
+   * to the primary contact) on the bound Hermes install may use them.
+   */
+  readonly freeTime?: HostedFreeTimeExecutor | null;
 }
 
 export interface LifecycleBridge {
@@ -123,6 +135,7 @@ function createRoutes(options: LifecycleBridgeOptions): Routes {
 
   return {
     ...(options.automata ? createAutomataRoutes(options.automata, options.automataAdmits ?? (() => false), fail) : {}),
+    ...(options.freeTime ? createFreeTimeRoutes(options.freeTime, bridge, options.primaryAdmits ?? (() => false), options.onError, fail) : {}),
     ...(options.memoryDeletion ? { 'memory-deletion/approve': memoryDeletionRoute(options.memoryDeletion, bridge, options.primaryAdmits ?? (() => false), fail) } : {}),
     async prepare(request) {
       const body = parsePrepare(request.body);
@@ -244,6 +257,77 @@ function createAutomataRoutes(
         automata.report(owner(request, body.value.hostInstance), body.value.attemptCredential, body.value.outcome),
         (value) => ({ ...value }),
       );
+    }),
+  };
+}
+
+const FREE_TIME_REFUSAL_STATUS: Readonly<Record<HostedFreeTimeRefusal, number>> = {
+  unknown_run: 404,
+  run_ended: 410,
+  not_run_owner: 403,
+  budget_exceeds_policy: 409,
+  invalid: 400,
+};
+
+function createFreeTimeRoutes(
+  freeTime: HostedFreeTimeExecutor,
+  bridge: HostTurnBridge,
+  admits: (principal: string) => boolean,
+  onError: (report: LifecycleErrorReport) => void,
+  fail: (request: Request, error: HostError) => Reply,
+): Routes {
+  const admitted = (route: (request: Request) => Promise<Reply>) => async (request: Request): Promise<Reply> => (admits(request.principal)
+    ? await route(request)
+    : fail(request, { kind: 'denied', reason: 'free_time_not_admitted', detail: 'only a principal bound to the primary contact runs hosted free time' }));
+  const answer = <T>(result: HostedFreeTimeResult<T>, render: (value: T) => Readonly<Record<string, unknown>>): Reply => (result.ok
+    ? { status: 200, body: render(result.value) }
+    : { status: FREE_TIME_REFUSAL_STATUS[result.refusal], body: { error: { kind: result.refusal, detail: result.message } } });
+  return {
+    'free-time/claim': admitted(async (request) => {
+      const body = parseFreeTimeClaim(request.body);
+      if (!body.ok) return fail(request, body.error);
+      const bound = bridge.boundInstall(body.value.hermesInstallId);
+      if (!bound.ok) return fail(request, bound.error);
+      const claimed = await freeTime.claim(request.principal, body.value.hostInstance, {
+        maxIterations: body.value.maxIterations,
+        waitMs: body.value.waitMs,
+      });
+      return answer(claimed, (claim) => ({ run: claim === null ? null : renderFreeTimeClaim(claim) }));
+    }),
+    'free-time/heartbeat': admitted((request) => {
+      const body = parseFreeTimeRun(request.body);
+      if (!body.ok) return Promise.resolve(fail(request, body.error));
+      const bound = bridge.boundInstall(body.value.hermesInstallId);
+      if (!bound.ok) return Promise.resolve(fail(request, bound.error));
+      return Promise.resolve(
+        answer(freeTime.heartbeat(request.principal, body.value.hostInstance, body.value.runCredential), (value) => ({ ...value })),
+      );
+    }),
+    'free-time/tool-choice': admitted(async (request) => {
+      const body = parseFreeTimeRun(request.body);
+      if (!body.ok) return fail(request, body.error);
+      const bound = bridge.boundInstall(body.value.hermesInstallId);
+      if (!bound.ok) return fail(request, bound.error);
+      const choice = await freeTime.toolChoice(request.principal, body.value.hostInstance, body.value.runCredential);
+      return answer(choice, (value) => ({ toolChoice: renderToolChoice(value.toolChoice) }));
+    }),
+    'free-time/settle': admitted(async (request) => {
+      const body = parseFreeTimeSettle(request.body);
+      if (!body.ok) return fail(request, body.error);
+      const bound = bridge.boundInstall(body.value.hermesInstallId);
+      if (!bound.ok) return fail(request, bound.error);
+      if (body.value.outcome.kind === 'failed') {
+        onError({
+          route: request.route,
+          principal: request.principal,
+          error: { kind: 'exception', message: `hosted free-time run failed: ${body.value.outcome.code}: ${body.value.outcome.message}` },
+        });
+      }
+      const settled = await freeTime.settle(request.principal, body.value.hostInstance, body.value.runCredential, {
+        execution: body.value.execution,
+        outcome: body.value.outcome,
+      });
+      return answer(settled, (value) => ({ ...value }));
     }),
   };
 }

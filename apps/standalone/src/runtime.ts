@@ -31,8 +31,10 @@ import {
   HostMemoryDeletionApprovals,
   HostTurnBridge,
   HostTurnRelay,
+  HostedFreeTimeExecutor,
   createHostToolPort,
   startLifecycleBridge,
+  type HostedFreeTimeReport,
   type LifecycleBridge,
   type LifecycleErrorReport,
 } from './lifecycle.ts';
@@ -73,6 +75,7 @@ export type LiteDiagnostic =
   | { readonly kind: 'lifecycle'; readonly report: LifecycleErrorReport }
   | { readonly kind: 'garden'; readonly report: GardenErrorReport }
   | { readonly kind: 'automata'; readonly event: HostedAutomataEvent }
+  | { readonly kind: 'free_time'; readonly report: HostedFreeTimeReport }
   | { readonly kind: 'host_turn_timeout'; readonly turnId: string };
 
 /** Host ports a caller may supply instead of the configured ones (tests, embedding hosts). */
@@ -97,6 +100,8 @@ export interface LiteRuntime {
   interrupt(): void;
   /** Model and embedding usage since start, from the host's model-usage recorder (seam 3.1). */
   modelUsage(): ModelUsageSnapshot;
+  /** Recent sanitized hosted free-time execution reports (empty when hosted free time is disabled). */
+  freeTimeReports(): readonly HostedFreeTimeReport[];
   close(): Promise<void>;
 }
 
@@ -167,7 +172,10 @@ export async function createLiteRuntime(input: {
   // companion's shipped seeds.
   process.env['CONFIG_DIR'] ??= seedDir;
   const registry = { models: [companionModelRegistryEntryOf(model.value, HOST_MODEL_ENTRY)] };
-  const relay = config.lifecycle === null ? null : new HostTurnRelay();
+  const freeTime = config.lifecycle?.freeTime == null
+    ? null
+    : new HostedFreeTimeExecutor(config.lifecycle.freeTime, { onReport: (report) => onDiagnostic({ kind: 'free_time', report }) });
+  const relay = config.lifecycle === null ? null : new HostTurnRelay({ freeTime });
   // Memory deletion in a host-driven turn is approved by the host's human (docs/extraction.md, Step E3).
   const memoryDeletion = relay === null || config.lifecycle === null
     ? null
@@ -218,6 +226,7 @@ export async function createLiteRuntime(input: {
     });
     memoryDeletion?.attach(companion.persistence.memoryDeletionProposalStore);
   } catch (error) {
+    freeTime?.close();
     automata?.close();
     return unavailable('companion_runtime', error instanceof Error ? error.message : 'the companion runtime did not start');
   }
@@ -225,7 +234,8 @@ export async function createLiteRuntime(input: {
   const opened: { close(): Promise<void> }[] = [];
   const closeAll = async (): Promise<void> => {
     for (const handle of opened.reverse()) await handle.close();
-    // Open hosted attempts end before the companion stops, so their automata settle as failed rather than hang.
+    // End waiting/claimed hosted runs before the companion stops so free time and automata settle cleanly.
+    freeTime?.close();
     automata?.close();
     await companion.stop();
   };
@@ -272,6 +282,7 @@ export async function createLiteRuntime(input: {
         findRecordedTurn: (channelId, turnId) => companion.sessionManager.findUniqueSourceRecordedTurn(channelId, turnId),
         maxOpenMs: config.lifecycle.hostTurnTimeoutMs,
         onTimeout: (turnId) => onDiagnostic({ kind: 'host_turn_timeout', turnId }),
+        freeTime,
       });
     }
     const port = bridge === null
@@ -306,6 +317,7 @@ export async function createLiteRuntime(input: {
         memoryDeletion,
         // The primary contact decides memory deletions, as the donor's Operator validated them.
         primaryAdmits: primaryPrincipal,
+        freeTime,
       });
       if (!lifecycle.ok) {
         await closeAll();
@@ -365,6 +377,7 @@ export async function createLiteRuntime(input: {
       companion.agentLoop.abort();
     },
     modelUsage: () => modelUsage.snapshot(),
+    freeTimeReports: () => freeTime?.recentReports() ?? [],
     close: () => (closed ??= closeAll()),
   });
 }

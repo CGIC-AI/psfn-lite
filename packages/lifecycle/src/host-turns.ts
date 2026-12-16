@@ -116,7 +116,7 @@ export type ToolRelayResult =
   /** The donor's loop ended without running the call (step budget, a no-reply decision, an abort). */
   | { readonly kind: 'turn_ended'; readonly end: HostTurnEnd };
 
-interface PendingCall {
+export interface PendingCall {
   readonly context: LLMContext;
   resolve(response: LLMResponse): void;
   reject(error: Error): void;
@@ -341,8 +341,14 @@ export type OpenOutcome =
   /** The donor's turn ended before any model call (for example a recorded duplicate or a refused turn). */
   | { readonly kind: 'ended'; readonly end: HostTurnEnd; readonly turnId: string };
 
+export interface FreeTimeStreamInterceptor {
+  matches(context: LLMContext): boolean;
+  handleStreamCall(context: LLMContext, options?: LLMProviderStreamOptions): Promise<LLMResponse>;
+}
+
 export interface HostTurnRelayOptions {
   readonly now?: () => number;
+  readonly freeTime?: FreeTimeStreamInterceptor | null;
 }
 
 /** The registry of open host-driven turns and the transport that serves their model calls. */
@@ -351,9 +357,11 @@ export class HostTurnRelay {
   private readonly turns = new Map<string, HostTurn>();
   private readonly starting = new Map<string, (call: PendingCall) => void>();
   private readonly now: () => number;
+  private readonly freeTime: FreeTimeStreamInterceptor | null;
 
   constructor(options: HostTurnRelayOptions = {}) {
     this.now = options.now ?? Date.now;
+    this.freeTime = options.freeTime ?? null;
   }
 
   /** Wraps the default transport (pass as `wrapStreamTransport` to `startCompanionRuntime`). */
@@ -363,6 +371,9 @@ export class HostTurnRelay {
       const turn = requestId === undefined ? undefined : this.turns.get(requestId);
       const starting = requestId === undefined ? undefined : this.starting.get(requestId);
       if (turn === undefined && starting === undefined) {
+        if (this.freeTime !== null && this.freeTime.matches(context)) {
+          return this.freeTime.handleStreamCall(context, options);
+        }
         return options === undefined ? base.stream(context, callbacks) : base.stream(context, callbacks, options);
       }
       return new Promise<LLMResponse>((resolve, reject) => {

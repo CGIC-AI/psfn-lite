@@ -112,6 +112,19 @@ export interface LiteConfig {
       readonly leaseMs: number;
       readonly maxIterations: number;
     } | null;
+    /**
+     * Hosted free-time parent turns (optional; defaults to null so standalone
+     * free time runs in core). When set, core-initiated idle and quiet-hours
+     * parent free-time turns are claimed and executed by the bound Hermes
+     * profile over the lifecycle bridge, failing closed with no silent
+     * fallback to the in-core model when no host is available.
+     */
+    readonly freeTime: {
+      readonly claimTimeoutMs: number;
+      readonly turnTimeoutMs: number;
+      readonly leaseMs: number;
+      readonly maxIterations: number;
+    } | null;
   } | null;
   /**
    * The light Garden (docs/extraction.md, seam S8), or null for none: the
@@ -316,12 +329,13 @@ function parseMcp(root: Reader, issues: string[]): LiteConfig['mcp'] {
 
 function parseLifecycle(root: Reader, issues: string[]): LiteConfig['lifecycle'] {
   if (root.value('lifecycle') === null) return null;
-  const r = root.child('lifecycle', ['host', 'port', 'allowedHosts', 'hostTurnTimeoutMs', 'hermesInstallId', 'automata']);
+  const r = root.child('lifecycle', ['host', 'port', 'allowedHosts', 'hostTurnTimeoutMs', 'hermesInstallId', 'automata'], ['freeTime']);
   return {
     ...listen(r, issues, 'lifecycle'),
     hostTurnTimeoutMs: r.integer('hostTurnTimeoutMs', 1_000, DAY_MS),
     hermesInstallId: r.matching('hermesInstallId', HERMES_INSTALL_ID_PATTERN, 'a Hermes install id (32 lowercase hex characters)'),
     automata: parseHostedAutomata(r),
+    freeTime: parseHostedFreeTime(r),
   };
 }
 
@@ -344,6 +358,18 @@ function parseHostedAutomata(lifecycle: Reader): NonNullable<LiteConfig['lifecyc
   const r = lifecycle.child('automata', ['maxAttempts', 'leaseMs', 'maxIterations']);
   return {
     maxAttempts: r.integer('maxAttempts', 1, 100),
+    leaseMs: r.integer('leaseMs', 1_000, DAY_MS),
+    maxIterations: r.integer('maxIterations', 1, 100_000),
+  };
+}
+
+function parseHostedFreeTime(lifecycle: Reader): NonNullable<LiteConfig['lifecycle']>['freeTime'] {
+  const value = lifecycle.value('freeTime');
+  if (value === undefined || value === null) return null;
+  const r = lifecycle.child('freeTime', ['claimTimeoutMs', 'turnTimeoutMs', 'leaseMs', 'maxIterations']);
+  return {
+    claimTimeoutMs: r.integer('claimTimeoutMs', 1_000, DAY_MS),
+    turnTimeoutMs: r.integer('turnTimeoutMs', 1_000, DAY_MS),
     leaseMs: r.integer('leaseMs', 1_000, DAY_MS),
     maxIterations: r.integer('maxIterations', 1, 100_000),
   };

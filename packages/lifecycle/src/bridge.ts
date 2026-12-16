@@ -21,6 +21,7 @@ import { conflict, denied, invalid, notFound, ok, unavailable, type Result } fro
 import type { ToolCallOutput } from './mcp.ts';
 import { createTurnId, externalMemorySessionId, type SubstrateMessage, type TurnRecord } from './companion.ts';
 import type { HostToolChoice, HostTurn, HostTurnAgent, HostTurnContext, HostTurnEnd, HostTurnRelay } from './host-turns.ts';
+import type { HostedFreeTimeExecutor } from './free-time.ts';
 
 /** The contact a principal speaks as, provisioned by the host in the companion's contact store. */
 export interface BoundContact {
@@ -42,6 +43,8 @@ export interface HostTurnBridgeOptions {
   /** How many ended turns are remembered so a repeated settle answers the same. */
   readonly endedMemory?: number;
   readonly onTimeout?: (turnId: string) => void;
+  /** Optional hosted free-time executor; active claimed runs may relay companion MCP tool calls through `callTool`. */
+  readonly freeTime?: HostedFreeTimeExecutor | null;
 }
 
 export interface PrepareInput {
@@ -240,12 +243,17 @@ export class HostTurnBridge {
     return ok({ toolChoice: await turn.toolChoice() });
   }
 
-  /** A host tool call, run by the donor's loop as the model's tool call of the principal's open turn. */
+  /** A host tool call, run by the donor's loop as the model's tool call of the principal's open turn (foreground or hosted free-time). */
   async callTool(principal: string, name: string, args: Readonly<Record<string, unknown>>): Promise<Result<ToolCallOutput>> {
     const turn = this.options.relay.open().find((candidate) => this.ownedBy(principal, candidate));
-    if (turn === undefined) return denied('no_open_turn', 'companion tools run only inside an open host-driven turn of this principal');
-    const result = await turn.callTool(name, { ...args });
-    if (result.kind === 'turn_ended') return conflict('turn_ended', 'the companion turn ended before the call ran');
-    return ok({ text: result.text, isError: result.isError });
+    if (turn !== undefined) {
+      const result = await turn.callTool(name, { ...args });
+      if (result.kind === 'turn_ended') return conflict('turn_ended', 'the companion turn ended before the call ran');
+      return ok({ text: result.text, isError: result.isError });
+    }
+    const freeTimeResult = await this.options.freeTime?.callToolForPrincipal(principal, name, args) ?? null;
+    if (freeTimeResult === null) return denied('no_open_turn', 'companion tools run only inside an open host-driven turn of this principal');
+    if (freeTimeResult.kind === 'turn_ended') return conflict('turn_ended', 'the companion free-time turn ended before the call ran');
+    return ok({ text: freeTimeResult.text, isError: freeTimeResult.isError });
   }
 }

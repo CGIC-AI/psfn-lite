@@ -11,6 +11,7 @@ import { invalid, isRecord, ok, type Result } from './mcp.ts';
 import type { HostOutcome } from './bridge.ts';
 import type { HostToolChoice, HostTurnContext } from './host-turns.ts';
 import type { HostedAttemptReport } from './companion.ts';
+import type { HostedFreeTimeClaim, HostedFreeTimeExecutionMeta, HostedFreeTimeSettleOutcome } from './free-time.ts';
 
 export interface PrepareBody {
   /** The host process's own instance name; it narrows turn ownership within one credential, never widens it. */
@@ -321,4 +322,170 @@ function parseAttemptOutcome(raw: unknown): Result<HostedAttemptReport> {
     return done(f, () => ({ kind: 'cancelled' }));
   }
   return invalid('outcome.kind must be succeeded, failed, lost or cancelled');
+}
+
+// -- hosted free-time parent turns -------------------------------------------
+
+const MAX_FREE_TIME_WAIT_MS = 30_000;
+const MAX_REPORTED_TOOLS = 256;
+const TOOL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/;
+const HOST_NAME_PATTERN = /^[a-z][a-z0-9._-]{0,63}$/;
+
+export interface FreeTimeClaimBody {
+  readonly hostInstance: string;
+  readonly hermesInstallId: string;
+  readonly maxIterations: number;
+  readonly waitMs: number;
+}
+
+export interface FreeTimeRunBody {
+  readonly hostInstance: string;
+  readonly hermesInstallId: string;
+  readonly runCredential: string;
+}
+
+export interface FreeTimeSettleBody extends FreeTimeRunBody {
+  readonly execution: HostedFreeTimeExecutionMeta;
+  readonly outcome: HostedFreeTimeSettleOutcome;
+}
+
+function freeTimeRunFields(f: Fields): FreeTimeRunBody {
+  const hostInstance = f.pattern('hostInstance', INSTANCE_PATTERN, '1-64 characters of [A-Za-z0-9._-]');
+  const hermesInstallId = f.pattern('hermesInstallId', HERMES_INSTALL_ID_PATTERN, INSTALL_DESCRIPTION);
+  const runCredential = f.pattern('runCredential', ATTEMPT_CREDENTIAL_PATTERN, 'a run credential');
+  return { hostInstance, hermesInstallId, runCredential };
+}
+
+export function parseFreeTimeClaim(raw: unknown): Result<FreeTimeClaimBody> {
+  const f = fields(raw, '', ['hostInstance', 'hermesInstallId', 'maxIterations', 'waitMs']);
+  if (!f.ok) return f;
+  const hostInstance = f.value.pattern('hostInstance', INSTANCE_PATTERN, '1-64 characters of [A-Za-z0-9._-]');
+  const hermesInstallId = f.value.pattern('hermesInstallId', HERMES_INSTALL_ID_PATTERN, INSTALL_DESCRIPTION);
+  const maxIterations = f.value.integer('maxIterations', 1, MAX_ITERATIONS_DECLARED);
+  const waitMs = f.value.integer('waitMs', 0, MAX_FREE_TIME_WAIT_MS);
+  return done(f.value, () => ({ hostInstance, hermesInstallId, maxIterations, waitMs }));
+}
+
+export function parseFreeTimeRun(raw: unknown): Result<FreeTimeRunBody> {
+  const f = fields(raw, '', ['hostInstance', 'hermesInstallId', 'runCredential']);
+  if (!f.ok) return f;
+  const run = freeTimeRunFields(f.value);
+  return done(f.value, () => run);
+}
+
+export function parseFreeTimeSettle(raw: unknown): Result<FreeTimeSettleBody> {
+  const f = fields(raw, '', ['hostInstance', 'hermesInstallId', 'runCredential', 'execution', 'outcome']);
+  if (!f.ok) return f;
+  const run = freeTimeRunFields(f.value);
+  let execution: Result<HostedFreeTimeExecutionMeta> | null = null;
+  if (f.value.has('execution')) {
+    execution = parseFreeTimeExecution(f.value.get('execution'));
+    if (!execution.ok) f.value.issues.push(...(execution.error.kind === 'invalid' ? execution.error.issues : ['execution is invalid']));
+  }
+  let outcome: Result<HostedFreeTimeSettleOutcome> | null = null;
+  if (f.value.has('outcome')) {
+    outcome = parseFreeTimeOutcome(f.value.get('outcome'));
+    if (!outcome.ok) f.value.issues.push(...(outcome.error.kind === 'invalid' ? outcome.error.issues : ['outcome is invalid']));
+  }
+  return done(f.value, () => ({
+    ...run,
+    execution: (execution as { value: HostedFreeTimeExecutionMeta }).value,
+    outcome: (outcome as { value: HostedFreeTimeSettleOutcome }).value,
+  }));
+}
+
+function parseToolNameList(raw: unknown, at: string, issues: string[]): string[] {
+  if (!Array.isArray(raw) || raw.length > MAX_REPORTED_TOOLS) {
+    issues.push(`${at} must be an array of at most ${MAX_REPORTED_TOOLS} tool names`);
+    return [];
+  }
+  const names: string[] = [];
+  raw.forEach((item: unknown, index) => {
+    if (typeof item === 'string' && TOOL_NAME_PATTERN.test(item)) names.push(item);
+    else issues.push(`${at}[${index}] must be a tool name`);
+  });
+  return names;
+}
+
+function parseFreeTimeExecution(raw: unknown): Result<HostedFreeTimeExecutionMeta> {
+  const f = fields(raw, 'execution', ['host', 'model', 'apiCalls', 'tools']);
+  if (!f.ok) return f;
+  const host = f.value.pattern('host', HOST_NAME_PATTERN, '1-64 lowercase characters of [a-z0-9._-] starting with a letter');
+  const model = f.value.get('model');
+  if (f.value.has('model') && model !== null && !(typeof model === 'string' && model.trim().length > 0 && model.length <= 256)) {
+    f.value.issues.push('execution.model must be null or a non-empty string of at most 256 characters');
+  }
+  const apiCalls = f.value.integer('apiCalls', 0, MAX_ITERATIONS_DECLARED);
+  let attemptedTools: string[] = [];
+  let succeededTools: string[] = [];
+  let deniedTools: string[] = [];
+  if (f.value.has('tools')) {
+    const tools = fields(f.value.get('tools'), 'execution.tools', ['attempted', 'succeeded', 'denied']);
+    if (!tools.ok) {
+      f.value.issues.push(...(tools.error.kind === 'invalid' ? tools.error.issues : ['execution.tools must be an object']));
+    } else {
+      f.value.issues.push(...tools.value.issues);
+      if (tools.value.has('attempted')) attemptedTools = parseToolNameList(tools.value.get('attempted'), 'execution.tools.attempted', f.value.issues);
+      if (tools.value.has('succeeded')) succeededTools = parseToolNameList(tools.value.get('succeeded'), 'execution.tools.succeeded', f.value.issues);
+      if (tools.value.has('denied')) deniedTools = parseToolNameList(tools.value.get('denied'), 'execution.tools.denied', f.value.issues);
+    }
+  }
+  return done(f.value, () => ({
+    host,
+    model: (model as string | null) ?? null,
+    apiCalls,
+    attemptedTools,
+    succeededTools,
+    deniedTools,
+  }));
+}
+
+function parseFreeTimeOutcome(raw: unknown): Result<HostedFreeTimeSettleOutcome> {
+  if (!isRecord(raw)) return invalid('outcome must be an object');
+  const kind = raw['kind'];
+  if (kind === 'completed') {
+    const f = new Fields(raw, 'outcome', ['kind', 'reply']);
+    const reply = f.text('reply', MAX_MESSAGE_CHARS);
+    return done(f, () => ({ kind: 'completed', reply }));
+  }
+  if (kind === 'stopped') {
+    const f = new Fields(raw, 'outcome', ['kind']);
+    return done(f, () => ({ kind: 'stopped' }));
+  }
+  if (kind === 'cancelled') {
+    const f = new Fields(raw, 'outcome', ['kind', 'reason']);
+    const reason = f.pattern('reason', CODE_PATTERN, '1-64 characters of [a-z0-9_] starting with a letter');
+    return done(f, () => ({ kind: 'cancelled', reason }));
+  }
+  if (kind === 'failed') {
+    const f = new Fields(raw, 'outcome', ['kind', 'error']);
+    const error = f.has('error') ? fields(f.get('error'), 'outcome.error', ['code', 'message']) : null;
+    let code = '';
+    let message = '';
+    if (error !== null) {
+      if (!error.ok) f.issues.push(...(error.error.kind === 'invalid' ? error.error.issues : []));
+      else {
+        code = error.value.pattern('code', CODE_PATTERN, '1-64 characters of [a-z0-9_] starting with a letter');
+        message = error.value.text('message', 2_000);
+        f.issues.push(...error.value.issues);
+      }
+    }
+    return done(f, () => ({ kind: 'failed', code, message }));
+  }
+  return invalid('outcome.kind must be completed, stopped, cancelled or failed');
+}
+
+export function renderFreeTimeClaim(claim: HostedFreeTimeClaim): Readonly<Record<string, unknown>> {
+  return {
+    runId: claim.runId,
+    turnId: claim.turnId,
+    channelId: claim.channelId,
+    trigger: claim.trigger,
+    turnIndex: claim.turnIndex,
+    runCredential: claim.runCredential,
+    leaseMs: claim.leaseMs,
+    turnTimeoutMs: claim.turnTimeoutMs,
+    maxIterations: claim.maxIterations,
+    context: renderContext(claim.context),
+  };
 }
