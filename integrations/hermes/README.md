@@ -424,6 +424,37 @@ the next attempt, up to `maxAttempts`. A write the next attempt repeats is
 the same Bus event. Limits are listed in `docs/extraction.md` (Operator
 automata rules).
 
+## Hosted free time
+
+By default, PSFN Lite's scheduler runs parent free-time turns (`free-time:idle`
+and `free-time:quiet-hours`) against Lite's in-process model, which only has
+companion core tools. To run parent free-time turns on the bound Hermes profile
+with its normal tools and skills (while Lite retains chooser, timing, privacy,
+continuity, rest and budgets):
+
+1. In the standalone config, add `lifecycle.freeTime`:
+   `{"claimTimeoutMs": 15000, "turnTimeoutMs": 300000, "leaseMs": 60000, "maxIterations": 25}`
+   (omitting it or setting `null` preserves standalone in-core defaults).
+2. In `$HERMES_HOME/psfn-lite.json`, add `"free_time": {"poll_interval_seconds": 2, "max_iterations": 25}`.
+   The credential must belong to a principal bound to Lite's primary contact
+   and the bound Hermes install.
+3. Keep the profile's plugin running (either inside a running Hermes process
+   that has initialized `psfn_lite`, or via the standalone profile worker
+   `HERMES_HOME=<profile> python3 -m psfn_lite.free_time_worker`).
+
+Each claimed parent turn runs inside the bound profile with its normal toolsets,
+skills, and Lite MCP tools, under Hermes's unattended approval context (no
+approval bypass; memory deletion and dangerous commands fail closed without a
+human), with `clarify` and `cronjob` disabled and outward messaging blocked
+during `quiet_hours`. Foreground user turns preempt running hosted free time
+immediately. If no host claims within `claimTimeoutMs`, or a lease/turn
+expires, Lite fails closed without falling back to the in-core model. Terminal
+runs emit sanitized execution metadata (`host`, `model`, `trigger`,
+`attempted`/`succeeded`/`denied` tool names and distinct outcomes including
+`completed`, `completed_no_tools`, `stopped`, `failed`, `host_unavailable`,
+`timed_out`, `lease_expired`, `preempted`, `cancelled`) with no private text or
+tool arguments.
+
 ## Tests
 
 The tests live in `tests/` and run in a project-local virtualenv. Hermes is

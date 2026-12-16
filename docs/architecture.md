@@ -198,6 +198,10 @@ credential.
 | `automata/heartbeat` | `hostInstance`, `attemptCredential` | `{status: "active" \| "cancel_requested", attempt}` |
 | `automata/bus` | `hostInstance`, `attemptCredential`, `arguments` (the child's `automata_bus` call) | `{text, isError}`: core's governed tool result |
 | `automata/report` | `hostInstance`, `attemptCredential`, `outcome`: `{kind: "succeeded", summary, model, apiCalls}`, `{kind: "failed" \| "lost", code}` or `{kind: "cancelled"}` | `{attempt, next: "retry" \| "completed" \| "failed" \| "cancelled"}` |
+| `free-time/claim` | `hostInstance`, `hermesInstallId`, `maxIterations`, `waitMs` | `{run: {runId, turnId, channelId, trigger, turnIndex, runCredential, leaseMs, turnTimeoutMs, maxIterations, context} \| null}` |
+| `free-time/heartbeat` | `hostInstance`, `hermesInstallId`, `runCredential` | `{status: "active" \| "cancel_requested", reason}` |
+| `free-time/tool-choice` | `hostInstance`, `hermesInstallId`, `runCredential` | `{toolChoice}` |
+| `free-time/settle` | `hostInstance`, `hermesInstallId`, `runCredential`, `execution` (`host`, `model`, `apiCalls`, `tools: {attempted, succeeded, denied}`), `outcome` (`completed`, `stopped`, `cancelled`, `failed`) | `{runId, turnId, outcome}` (idempotent for the owning host) |
 
 A `prepare`, `checkpoint` or `memory-deletion/approve` for another Hermes
 install is refused (403 `wrong_install`).
@@ -215,6 +219,21 @@ use them. An attempt credential acts only for its attempt and the host
 instance that claimed it, and is refused (HTTP 410) once the attempt ends:
 reported, lost at its lease, or at the task's attempt cap
 ([extraction](extraction.md#operator-automata-rules)).
+
+The `free-time/*` routes exist only when the standalone config sets
+`lifecycle.freeTime` (`{claimTimeoutMs, turnTimeoutMs, leaseMs,
+maxIterations}`; omitted or `null` keeps standalone in-core free time
+unchanged). Only a principal bound to the primary contact on the bound Hermes
+install may use them. Core retains chooser, timing, privacy, continuity, rest
+and budgets; each parent turn (`free-time:idle` or `free-time:quiet-hours`) is
+intercepted in `HostTurnRelay.wrapTransport` and fails closed
+(`host_unavailable`, `timed_out`, `lease_expired`) with no silent fallback to
+the in-core model. While claimed, companion MCP tool calls from that primary
+principal route into the open parent free-time turn. Foreground chat turns
+preempt running hosted free time immediately via core's `AbortSignal`, and
+every terminal run emits a sanitized report (host/model, trigger,
+attempted/succeeded/denied tool names and distinct outcome) without private
+text or arguments.
 
 A repeated `prepare` with the key of an open turn answers that turn again
 (`resumed: true`). Only the host instance that prepared a turn may settle it

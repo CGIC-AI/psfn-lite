@@ -6,15 +6,30 @@ keeps no copy of the catalog. The tools are whatever the extracted
 (`packages/lifecycle/src/tools.ts` reads them through the donor's tool
 catalog). Every surface gets that same list:
 
-- **Pi turns** (standalone `once`, `chat` and the scheduler): the donor
-  agent offers the tools to the model itself.
+- **Pi turns** (standalone `once`, `chat` and the scheduler when hosted free
+  time is off): the donor agent offers only the companion core tools to the
+  in-process model.
 - **MCP**: one MCP tool per donor tool, with the donor's name, description
   and TypeBox parameter schema. A call runs as a model tool call of the
-  caller's open host-driven turn, so the donor's gates, argument checks and
-  privacy rules apply as in any donor turn.
-- **Hermes**: Hermes's MCP client registers the MCP tools, and the plugin's
-  `pre_tool_call` gate lets them run only inside a Lite turn. `prepare` also
+  caller's open host-driven turn (chat or hosted free time), so the donor's
+  gates, argument checks and privacy rules apply as in any donor turn.
+- **Hermes chat**: Hermes's MCP client registers the MCP tools beside the
+  profile's normal Hermes tools and skills, and the plugin's `pre_tool_call`
+  gate lets Lite's MCP tools run only inside an open Lite turn. `prepare` also
   returns the names the donor offered for the turn.
+- **Hermes hosted free time** (explicit opt-in via `lifecycle.freeTime` in the
+  standalone config and `free_time` in `psfn-lite.json`): Lite's scheduler
+  still owns the chooser, timing, privacy, continuity, rest and budgets, while
+  the parent free-time turn (`free-time:idle` and `free-time:quiet-hours`) is
+  claimed and executed on the bound Hermes profile instead of the in-core
+  model. The companion receives both the profile's normal Hermes tools/skills
+  and Lite's MCP companion tools (relayed into the open parent turn), subject
+  to existing approval (unattended fail-closed — no approval bypass),
+  capability, quiet-hours (outward messaging blocked during quiet hours,
+  `clarify` and `cronjob` disabled), and egress policies. Without
+  `lifecycle.freeTime`, standalone defaults are unchanged and free time runs
+  in core. When `lifecycle.freeTime` is set and no host claims or a run times
+  out, Lite fails closed without silently falling back to the in-core model.
 
 The conformance inventory test (`tests/conformance/conformance.integration.test.ts`)
 checks that the MCP list equals the live donor catalog, that a Hermes turn
