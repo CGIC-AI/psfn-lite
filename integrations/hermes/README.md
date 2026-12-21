@@ -6,8 +6,8 @@ Hermes turn of a bound sender becomes a host-driven turn of the companion
 core, the extracted PSFN donor core. Lite assembles the turn's context, runs
 every companion tool call in the donor's own tool loop, archives the turn
 and runs its post-turn work. Hermes's model supplies the answers. The turn
-is prepared, settled and, before compaction, checkpointed through the Lite
-lifecycle bridge. The companion's tools are the donor's catalog (identity,
+is prepared and settled through the Lite lifecycle bridge. Compaction also
+checks the profile's local delivery ledger. The companion's tools are the donor's catalog (identity,
 session, letter, contact, orient, subagent, memory, scratchpad, journal,
 schedule, north_star, toolset, tool_search, response_control). They come
 from the Lite MCP server through Hermes's own MCP client. Hermes's built-in
@@ -37,7 +37,7 @@ The host contract tests refuse to run against any other revision.
 | `on_session_finalize` | Settles, as failed (`hermes_turn_unfinished`), any turn still open in the session Hermes closed (exit, `/new`, expiry). |
 | `subagent_start` | Marks the child session. Subagent turns and the background review fork never become Lite turns. |
 | memory provider `on_session_switch` | Links a compression's new session id to the one it continues, so the conversation keeps its Lite session, its open turns and its checkpoint list. Only `reason: compression` is linked: `/new` starts another conversation, and `/branch` forks one that may stay live beside the original. A hook that arrives for an open turn under a different session id is linked the same way. |
-| memory provider `on_pre_compress` | Asks Lite to prove that every Lite turn of the session is in the donor's archive. If Lite cannot, the hook raises, and Hermes keeps the uncompressed transcript. |
+| memory provider `on_pre_compress` | Checks local delivery records and previous acknowledgements. A temporary outage permits compaction with a warning. Missing evidence or an explicit refusal keeps the transcript uncompressed. |
 
 `on_session_end` is not sent on every exit at the tested revision. Hermes
 fires it only from `finalize_turn`. Several failure paths in
@@ -162,22 +162,31 @@ Every Lite turn gets a `turn` row in the ledger before it is prepared. The
 row holds the prepare body, including the participant's message, and the
 owning host instance. It is deleted once Lite has the turn's outcome. A
 settlement that could not be delivered stays in that row with its outcome.
-The plugin retries it before the next turn is prepared, and compaction is
-refused until Lite has it. If Lite never answered the turn's prepare, the
-settlement first prepares the same key again. If the first prepare reached
-Lite, Lite resumes that turn. Otherwise Lite records the turn late, with the
-message Hermes ran it on and the outcome it actually had.
+The plugin retries it before the next turn is prepared. Compaction checks
+the committed records for the current conversation and its earlier session
+IDs. With queued work, it reports the delay and leaves delivery to the next
+turn. With no backlog, it asks Lite to confirm acknowledged turn IDs. If the
+bridge is temporarily unavailable, the earlier acknowledgements still count.
+A missing or invalid local record, a refused turn or an incomplete answer
+from Lite blocks compaction. Keep `compression.checkpoint_required` enabled.
+
+If Lite never answered the original prepare request, the plugin sends it
+again with the same key. Lite resumes an open turn or acknowledges a
+previously recorded turn. If the first request never arrived, Lite receives
+the original message and the outcome that Hermes stored locally.
 
 When a standing Hermes process of the profile starts, it settles as failed
 (`hermes_process_ended`) the `turn` rows of exited processes. It uses the
 exited process's host instance, which is the owner Lite checks. Rows of a
 live process are left alone.
 
-Other failures stay in the ledger as diagnostic rows, without any chat text.
+If Lite rejects a settlement permanently, the plugin retains its payload in
+a `settle_refused` row for operator review and stops automatic retries for
+that row. Other failures have diagnostic rows without chat text.
 To inspect the ledger, run
 `sqlite3 $HERMES_HOME/psfn-lite/undelivered.sqlite3 'select sequence,kind,session_id,turn_id,error from events'`.
-Delete diagnostic rows once you have dealt with them. Leave `turn` and
-`settle` rows alone: the plugin delivers and removes them.
+Keep refused payloads until you have reconciled them with Lite. The plugin
+handles delivery and cleanup of `turn` and `settle` rows.
 
 ## Install
 
@@ -431,10 +440,12 @@ installed editable from a throwaway clone at the tested revision. For the
 exact commands, see `docs/development.md`.
 
 - `test_config.py` checks strict configuration.
+- `test_offline_compaction.py` covers queued outcomes, session rotation,
+  restart, refused delivery and damaged records during compaction.
 - `test_host_contract.py` runs the plugin inside the pinned Hermes against
   a scripted bridge. It covers discovery through the memory slot (also with
   the plugin in `plugins.enabled`), hooks registered once, labelled context, every outcome, review and subagent
-  guards, unbound senders, undeliverable events, compaction refusal and
+  guards, unbound senders, delivery recovery and
   ownership checks, and the memory delete approval (the `approve`
   directive, the resolve after an approved call, nothing after a blocked
   one).

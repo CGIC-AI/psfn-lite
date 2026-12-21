@@ -243,7 +243,9 @@ Hermes plugin follows that split:
   read and never created) on `prepare` and `checkpoint`;
 - it settles every outcome, including the failure paths where Hermes never
   fires `on_session_end`;
-- it refuses compaction until `checkpoint` proves the session's turns;
+- it permits compaction during a temporary bridge outage using acknowledged
+  turns and the profile's durable delivery ledger. Missing records, explicit
+  refusals and incomplete checkpoint responses still block compaction;
 - with hosted automata, it runs the companion's automaton attempts as its
   own subagents through `ctx.subagent_lifecycle`, one child per attempt,
   with the attempt's credential and the Automata Bus as the child's only

@@ -137,7 +137,7 @@ def test_a_turn_lite_never_answered_is_found_by_its_key_and_settled_with_its_act
     assert gate("mcp__psfn_lite__memory", turn_id="t-1") is None
     fire("post_llm_call", session_id="sess-1", task_id="task", turn_id="t-1", user_message="q", assistant_response="answered without Lite", conversation_history=[], model="m", platform="cli")
     fire("on_session_end", **end(turn_id="t-1"))
-    # Still unreachable: the outcome and the prepare that finds its turn are kept, and compaction is refused.
+    # Still unreachable: the outcome and the prepare that finds its turn are kept, so compaction can proceed.
     assert [e["kind"] for e in plugin_module("runtime").driver().ledger.pending()] == ["settle"]
     del bridge.handlers["prepare"]
     fire("pre_llm_call", **turn(turn_id="t-2"))

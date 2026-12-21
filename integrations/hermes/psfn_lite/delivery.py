@@ -59,15 +59,17 @@ class Delivery:
         try:
             answer, settle = self._deliver(session_id, settle, prepare)
         except BridgeError as error:
-            if error.transient:
-                self.ledger.keep_settlement(sequence, settle=settle, prepare=prepare if settle.get("turnId") is None else None, error=str(error))
-                self._fail("settle", session_id, settle.get("turnId"), str(error), record=False)
-            else:
-                self.ledger.resolve(sequence)
-                self._fail("settle_refused", session_id, settle.get("turnId"), str(error))
+            self._keep(sequence, session_id, settle, prepare, error)
             return None
         self.ledger.resolve(sequence)
         return answer
+
+    def _keep(self, sequence, session_id, settle, prepare, error):
+        # A compacted chat may no longer have another delivery copy. A permanent
+        # refusal keeps the payload out of automatic retries.
+        self.ledger.keep_settlement(sequence, settle=settle, prepare=prepare if settle.get("turnId") is None else None,
+                                    error=str(error), refused=not error.transient)
+        self._fail("settle" if error.transient else "settle_refused", session_id, settle.get("turnId"), str(error), record=False)
 
     def retry(self) -> tuple:
         """Delivers settlements kept from earlier failures. Returns (warnings for those still kept, [(session, Lite turn)] delivered)."""
@@ -79,9 +81,12 @@ class Delivery:
             except BridgeError as error:
                 if error.transient:
                     warnings.append(f"An earlier turn's outcome is still not in your continuity ({error}); it will be retried.")
+                    # Avoid multiplying a network timeout by the size of the backlog.
+                    if error.kind == "unreachable":
+                        break
                     continue
-                self._fail("settle_refused", row["session_id"], kept["settle"].get("turnId"), str(error))
-                answer, settle = None, kept["settle"]
+                self._keep(row["sequence"], row["session_id"], kept["settle"], kept.get("prepare"), error)
+                continue
             self.ledger.resolve(row["sequence"])
             if answer is not None:
                 delivered.append((row["session_id"], settle["turnId"]))

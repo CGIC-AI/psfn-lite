@@ -5,8 +5,8 @@ plugin. The provider adds no tools (the governed tools come from the Lite
 MCP server), no recall (Lite context arrives with each prepared turn) and
 no turn sync (the lifecycle hooks settle every turn). It refuses to start
 unless Hermes's own memory stores are off and compaction is fail-closed, and
-it checkpoints with Lite before Hermes compacts, raising when Lite cannot
-prove the session's turns so the uncompressed transcript is kept.
+checks the local delivery records before Hermes compacts. A temporary Lite
+outage can defer delivery while the original turn remains recoverable.
 """
 
 import logging

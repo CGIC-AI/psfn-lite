@@ -5,10 +5,10 @@ prepared (the prepare body, so a restarted process can learn the turn's id
 by preparing the same key again, and the host instance that owns it). The
 row becomes a ``settle`` row (with the outcome, so it can be retried
 exactly) when the settlement could not be delivered, and is deleted once
-Lite accepted the settlement. Every other failure is kept as a diagnostic
-row without chat text. Nothing is ever dropped silently: ``pending()`` is
-what the plugin surfaces, and the next turn retries settlements before it
-prepares. The storage pattern (WAL, FULL sync, owner-only file, a binding
+Lite accepted the settlement. A refused settlement retains its payload
+for operator review. Other failures have diagnostic rows without chat text.
+The provider surfaces outstanding events through ``pending()`` and retries
+settlements before preparing the next turn. The storage pattern (WAL, FULL sync, owner-only file, a binding
 row that refuses another bridge) is kept from the donor adapter's outbox
 (integrations/hermes-memory/psfn_memory/outbox.py).
 
@@ -89,12 +89,12 @@ class Ledger:
         with self._connect() as db:
             db.execute("UPDATE events SET turn_id=? WHERE sequence=? AND kind='turn'", (lite_turn, sequence))
 
-    def keep_settlement(self, sequence: int, *, settle: dict, prepare, error: str) -> None:
+    def keep_settlement(self, sequence: int, *, settle: dict, prepare, error: str, refused=False) -> None:
         """The turn's settlement was not delivered: keep it, and the prepare that learns the turn id when it is unknown."""
         with self._connect() as db:
             db.execute(
-                "UPDATE events SET kind='settle', turn_id=?, payload=?, error=?, at_ms=? WHERE sequence=?",
-                (settle.get("turnId"), _encode({"settle": settle, "prepare": prepare}), error, _now(), sequence),
+                "UPDATE events SET kind=?, turn_id=?, payload=?, error=?, at_ms=? WHERE sequence=?",
+                ("settle_refused" if refused else "settle", settle.get("turnId"), _encode({"settle": settle, "prepare": prepare}), error, _now(), sequence),
             )
 
     def turns(self) -> list:
@@ -102,6 +102,17 @@ class Ledger:
         with self._connect() as db:
             rows = db.execute("SELECT sequence,session_id,turn_id,payload,host_instance,scope FROM events WHERE kind='turn' ORDER BY sequence")
             return [_row(r, ("sequence", "session_id", "turn_id", "payload", "host_instance", "scope")) for r in rows]
+
+    def checkpoint_rows(self, lineage: set) -> list:
+        """Read one snapshot, including rows that delivery would skip for missing payload or bad scope."""
+        fields = ("sequence", "kind", "turn_id", "payload", "host_instance", "scope")
+        placeholders = ",".join("?" for _ in lineage)
+        with self._connect() as db:
+            rows = db.execute(
+                f"SELECT {','.join(fields)} FROM events WHERE session_id IN ({placeholders}) "
+                "AND kind IN ('turn','settle','prepare_refused','settle_refused')", tuple(lineage),
+            )
+            return [_row(row, fields) for row in rows]
 
     def pending_settlements(self) -> list:
         """Kept settlements this process may deliver."""

@@ -216,7 +216,7 @@ def test_an_unreachable_bridge_is_named_in_the_turn_and_recorded(profile, bridge
     assert row["turn_id"] is None and row["payload"]["prepare"]["message"] == "what have you been up to?"
 
 
-def test_compaction_is_refused_unless_lite_proves_the_sessions_turns(profile, bridge):
+def test_compaction_checks_known_turns_and_preserves_pending_outcomes(profile, bridge):
     from agent.memory_manager import MemoryManager
 
     provider = load_provider()
@@ -234,13 +234,16 @@ def test_compaction_is_refused_unless_lite_proves_the_sessions_turns(profile, br
     with pytest.raises(Exception, match="not_found"):
         manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)
 
-    # An outcome only this profile holds blocks compaction until Lite has it.
+    # A queued settlement remains recoverable without another network retry during compaction.
     del bridge.handlers["checkpoint"]
     bridge.handlers["settle"] = lambda route, body: (503, {"error": {"kind": "unavailable", "capability": "postgres", "detail": "x"}})
     fire("pre_llm_call", **turn(turn_id="t-2"))
     fire("on_session_end", **end(turn_id="t-2", completed=False, interrupted=True))
-    with pytest.raises(Exception, match="not yet in Lite"):
-        manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)
+    before = bridge.bodies("settle")
+    manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)
+    assert bridge.bodies("settle") == before
+    [queued] = plugin_module("runtime").driver().ledger.pending_settlements()
+    assert queued["payload"]["settle"]["outcome"] == {"kind": "interrupted"}
 
 
 @pytest.mark.parametrize(

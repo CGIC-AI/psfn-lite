@@ -468,3 +468,30 @@ def test_the_dashboard_backend_says_why_when_the_garden_credential_is_missing(da
     monkeypatch.delenv(GARDEN_ENV)
     answer = dashboard.get("/api/plugins/psfn_lite/api/lite/overview")
     assert answer.status_code == 503 and GARDEN_ENV in answer.json()["error"]
+
+
+def test_offline_checkpoint_replays_the_exchange_once_to_real_lite(operator, profile, monkeypatch):
+    from agent.memory_manager import MemoryManager
+
+    driver = plugin_module("runtime").driver()
+    provider = plugin_module("provider").PsfnLiteProvider()
+    provider.initialize("offline", hermes_home=str(profile), platform="cli")
+    manager = MemoryManager()
+    manager.add_provider(provider)
+
+    def offline(route, body):
+        raise plugin_module("bridge").BridgeError("offline", kind="unreachable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(driver.client, "call", offline)
+        begin("offline", "offline:1", "Where is the spare shovel?")
+        manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)
+        provider.on_session_switch("after", reason="compression")
+        finish("after", "offline:1", reply="In the red shed.")
+        manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)
+
+    context = hermes_turn("after", "after:2", "What did we discuss?", reply="The shovel.")
+    assert context.count("[your own earlier reply]\nIn the red shed.") == 1
+    assert "Where is the spare shovel?" in context
+    assert not driver.ledger.pending()
+    manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)

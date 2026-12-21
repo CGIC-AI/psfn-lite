@@ -20,7 +20,7 @@ the next turn of the same conversation is prepared, or when Hermes finalizes
 the session. ``pre_tool_call`` blocks Lite's governed tools outside an open
 Lite turn, because Hermes's MCP client sends the profile's standing
 credential whoever the turn is for. Before Hermes compacts, ``checkpoint``
-proves every Lite turn of the session is in Lite's canonical history.
+checks both Lite acknowledgements and the durable records still awaiting delivery.
 
 A participant's explicit tool request ("call tool_search, then orient") is
 the donor's own contract on each model call of the turn: exactly the
@@ -68,6 +68,7 @@ import threading
 from .automata import AutomataHost
 from . import toolchoice
 from .bridge import BridgeClient, BridgeError
+from .checkpoint import local_checkpoint
 from .config import NON_INTERACTIVE_PLATFORMS, Config
 from .delivery import Delivery
 from .ledger import Ledger
@@ -451,20 +452,31 @@ class Driver:
     # -- compaction ----------------------------------------------------------
 
     def checkpoint(self, session_id: str) -> None:
-        """Raises unless every Lite turn this Hermes session holds is in Lite's canonical history."""
-        self.retry_settlements()
+        """Verify recoverability without draining the retry queue on the compression path."""
         with self._lock:
             lineage = self._related(session_id)
             turns = list(self._turns.get(session_id, []))
-        kept = [r for r in self.ledger.pending_settlements() if r["session_id"] in lineage]
-        if kept:
-            raise BridgeError(f"{len(kept)} turn outcomes of this session are not yet in Lite; compaction would lose them", kind="undelivered")
-        unknown = [r for r in self.ledger.turns() if r["host_instance"] == self.instance and r["turn_id"] is None and r["session_id"] in lineage]
-        if unknown:
-            raise BridgeError(f"{len(unknown)} turns of this session are not yet known to Lite; compaction would lose them", kind="undelivered")
+            active = {e["row"]: e["prepare"] for e in self._open.values()
+                      if e["session"] in lineage and not e["settled"]}
+            pending = local_checkpoint(self.ledger.checkpoint_rows(lineage), active, self.install)
+        if pending:
+            message = f"PSFN Lite has unsynced turns stored locally ({pending}). Compaction can proceed. Delivery will retry on the next turn."
+            logger.warning(message)
+            self._notify(message)
+            return
         if not turns:
             return
-        result = self.client.call("checkpoint", {"hermesInstallId": self.install, "sessionId": self._lite_session(session_id), "turnIds": turns})
+        # Known IDs came from acknowledged prepares or settlements. A transport outage
+        # prevents rechecking them, but does not invalidate those acknowledgements.
+        try:
+            result = self.client.call("checkpoint", {"hermesInstallId": self.install, "sessionId": self._lite_session(session_id), "turnIds": turns})
+        except BridgeError as error:
+            if not error.transient:
+                raise
+            message = "PSFN Lite checkpoint unavailable. Compaction is using previous acknowledgements and the local ledger."
+            logger.warning("%s (%s)", message, error.kind)
+            self._notify(message)
+            return
         proven = set(result.get("settled", [])) | set(result.get("open", []))
         if not set(turns) <= proven:
             raise BridgeError("Lite did not prove every turn of this session", kind="protocol")
