@@ -61,6 +61,14 @@ describe('the companion core provider seam', () => {
     expect(entry.purposes).toContainEqual(expect.objectContaining({ purpose: 'background' }));
   });
 
+  it('accepts the Z.AI GLM-5.4 catalog entry for inner-system and background work', () => {
+    const runtime = createCatalogModelRuntime({ provider: 'zai', modelId: 'glm-5.4', apiKey: null, maxOutputTokens: 256 });
+    if (!runtime.ok) throw new Error(JSON.stringify(runtime.error));
+    const entry = companionModelRegistryEntryOf(runtime.value);
+    expect(entry.identity).toMatchObject({ provider: 'zai', model: 'glm-5.4' });
+    expect(entry.purposes).toContainEqual(expect.objectContaining({ purpose: 'background' }));
+  });
+
   it('caps every request at the host output ceiling and answers only its own provider key', async () => {
     const { runtime, calls } = fauxModel(() => 'hello');
     const provider = companionProviderRuntimeOf({ ...runtime, apiKey: 'host-key' });
