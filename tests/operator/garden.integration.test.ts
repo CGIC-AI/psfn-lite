@@ -223,6 +223,26 @@ describe.skipIf(dockerTestsOptedOut('light Garden'))('the light Garden', () => {
     });
     const sessions = (await garden(w, 'GET', '/api/admin/sessions')).body['channels'] as { channelId: string }[];
     expect(sessions.length).toBeGreaterThan(0);
+    const channelId = sessions[0]!.channelId;
+    const liteSession = await garden(w, 'GET', `/api/lite/sessions/${encodeURIComponent(channelId)}?limit=25`);
+    expect(liteSession.status, JSON.stringify(liteSession.body)).toBe(200);
+    const liteTurns = liteSession.body['turns'] as { record: { turnId: string; observability?: unknown }; snapshot?: unknown; promptLoom?: unknown }[];
+    expect(Array.isArray(liteSession.body['messages'])).toBe(true);
+    expect(liteTurns.length).toBeGreaterThan(0);
+    expect(liteTurns[0]!.snapshot).toBeUndefined();
+    expect(liteTurns[0]!.promptLoom).toBeUndefined();
+    expect(liteTurns[0]!.record.observability).toBeUndefined();
+
+    const turnId = liteTurns[0]!.record.turnId;
+    const liteTurn = await garden(w, 'GET', `/api/lite/sessions/${encodeURIComponent(channelId)}/turns/${encodeURIComponent(turnId)}`);
+    expect(liteTurn.status, JSON.stringify(liteTurn.body)).toBe(200);
+    const projectedTurn = liteTurn.body['turn'] as { record: { turnId: string; observability?: unknown }; snapshot?: unknown; promptLoom?: unknown; retrievals: unknown[] };
+    expect(projectedTurn.record.turnId).toBe(turnId);
+    expect(projectedTurn.snapshot).toBeUndefined();
+    expect(projectedTurn.promptLoom).toBeUndefined();
+    expect(projectedTurn.record.observability).toBeUndefined();
+    expect(Array.isArray(projectedTurn.retrievals)).toBe(true);
+    expect((await garden(w, 'GET', `/api/lite/sessions/${encodeURIComponent(channelId)}/turns/no-such-turn`)).status).toBe(404);
   }, RUNTIME_TIMEOUT_MS);
 
   it('deletes and restores a memory through the companion\'s store, audited as the operator', async () => {

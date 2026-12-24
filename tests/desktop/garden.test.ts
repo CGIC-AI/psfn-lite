@@ -281,8 +281,8 @@ describe('the Garden screens', () => {
     const record = { turnId: 't-1', startedAt: 5, status: 'completed', userMessage: { content: 'how is the basil?' }, toolCalls: [{ toolName: 'memory', outcome: 'success' }], extractedMemoryIds: ['m1'], versionPointers: { model: 'deepseek-chat', promptHash: 'abc123' } };
     const { garden } = stubRest({
       'GET /api/admin/sessions': { channels: [{ sessionId: 's-1', channelId: 'cli:operator', messageCount: 2, lastActivityAt: 1 }] },
-      'GET /api/admin/sessions/cli%3Aoperator?limit=50': { messages: [{ role: 'assistant', content: 'The basil is thriving.', timestamp: 1 }], turns: [{ record, retrievals: [] }] },
-      'GET /api/admin/sessions/cli%3Aoperator/turns/t-1': { turn: { record, retrievals: [{ count: 2, retrievalSource: 'embedding' }] } },
+      'GET /api/lite/sessions/cli%3Aoperator?limit=50': { messages: [{ role: 'assistant', content: 'The basil is thriving.', timestamp: 1 }], turns: [{ record, retrievals: [] }] },
+      'GET /api/lite/sessions/cli%3Aoperator/turns/t-1': { turn: { record, retrievals: [{ count: 2, retrievalSource: 'embedding' }] } },
     });
     const page = await render(createElement(GardenScreen, { garden, screen: 'sessions' }));
     await click(button(page, 'cli:operator'));
@@ -293,6 +293,21 @@ describe('the Garden screens', () => {
     expect(turn.textContent).toContain('deepseek-chat · abc123');
     expect(turn.textContent).toContain('2 (embedding)');
     expect(turn.textContent).toContain('memory (success)');
+  });
+
+  it('Sessions falls back with includeTurns=false on older Lite backends so large turn snapshots are never pulled', async () => {
+    const { garden, calls } = stubRest({
+      'GET /api/admin/sessions': { channels: [{ sessionId: 's-1', channelId: 'internal:free-time:private', messageCount: 2, lastActivityAt: 1 }] },
+      'GET /api/admin/sessions/internal%3Afree-time%3Aprivate?limit=50&includeTurns=false': {
+        messages: [{ role: 'assistant', content: 'Quiet reflection.', timestamp: 1 }],
+        turns: [],
+      },
+    });
+    const page = await render(createElement(GardenScreen, { garden, screen: 'sessions' }));
+    await click(button(page, 'internal:free-time:private'));
+    expect(page.textContent).toContain('Quiet reflection.');
+    expect(calls.map((c) => c.path)).toContain('/api/admin/sessions/internal%3Afree-time%3Aprivate?limit=50&includeTurns=false');
+    expect(calls.map((c) => c.path)).not.toContain('/api/admin/sessions/internal%3Afree-time%3Aprivate?limit=50');
   });
 
   it('People, Inner life and Automata show what their routes answer and make their writes', async () => {

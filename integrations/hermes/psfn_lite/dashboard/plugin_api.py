@@ -35,6 +35,8 @@ _ROUTE = re.compile(r"^api/(admin|lite)(/[A-Za-z0-9._~%:@!$&'()*+,;=-]+)+$")
 _METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 #: Hermes's own query parameter selecting the profile (hermes_cli/web_server_dashboard.py _plugin_route_secret_scope).
 _HERMES_QUERY = frozenset({"profile"})
+#: Hard upper bound on a single proxied Garden response so a runaway payload cannot stall Hermes's plugin-host pipe.
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 
 
 def _config():
@@ -68,6 +70,15 @@ def _garden():
         return None, _answer(503, {"error": str(error)})
 
 
+def _read_bounded(stream, limit: int | None = None) -> bytes | None:
+    """Read at most ``limit`` bytes from ``stream``, returning None if the response exceeds ``limit``."""
+    bound = MAX_RESPONSE_BYTES if limit is None else limit
+    data = stream.read(bound + 1)
+    if len(data) > bound:
+        return None
+    return data
+
+
 def _forward(method: str, path: str, query: list, body: bytes, garden, credential: str) -> Response:
     url = f"{garden.url}/{path}"
     if query:
@@ -78,9 +89,15 @@ def _forward(method: str, path: str, query: list, body: bytes, garden, credentia
     request = urllib.request.Request(url, data=body or None, method=method, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=garden.timeout_seconds) as response:
-            return Response(content=response.read(), status_code=response.status, media_type="application/json", headers={"Cache-Control": "no-store"})
+            payload = _read_bounded(response)
+            if payload is None:
+                return _answer(502, {"error": f"the Lite Garden response exceeded the {MAX_RESPONSE_BYTES} byte proxy limit"})
+            return Response(content=payload, status_code=response.status, media_type="application/json", headers={"Cache-Control": "no-store"})
     except urllib.error.HTTPError as error:
-        return Response(content=error.read(), status_code=error.code, media_type="application/json", headers={"Cache-Control": "no-store"})
+        payload = _read_bounded(error)
+        if payload is None:
+            return _answer(502, {"error": f"the Lite Garden error response exceeded the {MAX_RESPONSE_BYTES} byte proxy limit"})
+        return Response(content=payload, status_code=error.code, media_type="application/json", headers={"Cache-Control": "no-store"})
     except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as error:
         name = type(getattr(error, "reason", error)).__name__
         return _answer(502, {"error": f"the Lite Garden is unreachable ({name})"})

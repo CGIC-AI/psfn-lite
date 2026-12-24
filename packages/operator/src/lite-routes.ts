@@ -50,6 +50,7 @@ export interface GardenHostFacts {
 export interface LiteRequest {
   readonly principal: string;
   readonly params: Readonly<Record<string, string>>;
+  readonly query: URLSearchParams;
   readonly body: unknown;
 }
 
@@ -73,11 +74,21 @@ export function buildLiteRoutes(services: GardenServices, host: GardenHostFacts)
   const operatorId = (principal: string) => `garden:${principal}`;
   const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : 'unavailable');
 
-  const focus = async () => {
-    const sessions = await services.sessions.listSessions();
-    return sessions.channels
+  const focus = async (preloaded?: readonly { readonly channelId: string }[]) => {
+    const rows = preloaded ?? (await services.sessions.listSessions()).channels;
+    return rows
       .map((row) => companion.sessionManager.getActiveFocusSession(row.channelId))
       .filter((snapshot) => snapshot !== null);
+  };
+
+  const clipText = (value: string, limit: number): string => (value.length > limit ? `${value.slice(0, limit)}…` : value);
+
+  const parseSessionLimit = (query: URLSearchParams): number => {
+    const raw = query.get('limit');
+    if (raw === null || raw === '') return 50;
+    const parsed = Number.parseInt(raw, 10);
+    if (!Number.isFinite(parsed) || parsed < 1) return 50;
+    return Math.min(parsed, 100);
   };
 
   const readRestSilences = async () => {
@@ -192,7 +203,7 @@ export function buildLiteRoutes(services: GardenServices, host: GardenHostFacts)
           restartRequired,
           heartbeat: schedule,
           openConcerns: concerns,
-          focus: await focus(),
+          focus: await focus(sessions),
           emotion: handles.emotionState.getState(),
           latestSession: latest ?? null,
           recentTurns,
@@ -262,6 +273,78 @@ export function buildLiteRoutes(services: GardenServices, host: GardenHostFacts)
             journal: readReflectionJournal(),
           },
         });
+      },
+    },
+    {
+      method: 'GET',
+      pattern: '/sessions/:id',
+      hasBody: false,
+      handle: async ({ params, query }) => {
+        const sessionId = params['id'] ?? '';
+        if (sessionId === '') return invalid('session id is required');
+        const limit = parseSessionLimit(query);
+        const page = await services.sessions.getSessionMessagesForAdminRead(sessionId, { limit, includeTurns: false });
+        const turnRecords = handles.sessionStore.getRecentTurnRecords(sessionId, limit);
+        return ok({
+          sessionId: page.sessionId,
+          channelId: page.channelId,
+          messages: page.messages.map((message) => ({
+            role: message.role,
+            ...(message.authorName === undefined ? {} : { authorName: message.authorName }),
+            content: message.content,
+            timestamp: message.timestamp,
+          })),
+          turns: turnRecords.map((record) => ({
+            record: {
+              turnId: record.turnId,
+              startedAt: record.startedAt,
+              status: record.status,
+              userMessage: { content: clipText(record.userMessage.content, 500) },
+            },
+            retrievals: [],
+          })),
+        });
+      },
+    },
+    {
+      method: 'GET',
+      pattern: '/sessions/:id/turns/:turnId',
+      hasBody: false,
+      handle: async ({ params }) => {
+        const sessionId = params['id'] ?? '';
+        const turnId = params['turnId'] ?? '';
+        if (sessionId === '' || turnId === '') return invalid('session id and turn id are required');
+        try {
+          const detail = await services.sessions.getSessionTurnDetail(sessionId, turnId);
+          const { record, retrievals } = detail.turn;
+          return ok({
+            turn: {
+              record: {
+                turnId: record.turnId,
+                startedAt: record.startedAt,
+                status: record.status,
+                userMessage: { content: clipText(record.userMessage.content, 1000) },
+                toolCalls: record.toolCalls.map((tool) => ({
+                  toolName: tool.toolName,
+                  ...(tool.outcome === undefined ? {} : { outcome: tool.outcome }),
+                })),
+                extractedMemoryIds: record.extractedMemoryIds,
+                versionPointers: {
+                  model: record.versionPointers.model,
+                  ...(record.versionPointers.promptMode === undefined ? {} : { promptMode: record.versionPointers.promptMode }),
+                  ...(record.versionPointers.promptHash === undefined ? {} : { promptHash: record.versionPointers.promptHash }),
+                },
+              },
+              retrievals: retrievals.map((item) => ({
+                count: item.count,
+                ...(item.retrievalSource === undefined ? {} : { retrievalSource: item.retrievalSource }),
+              })),
+            },
+          });
+        } catch (error) {
+          if (error instanceof Error && error.name === 'AdminSessionTurnNotFoundError') return notFound('turn');
+          throw error;
+        }
       },
     },
     {
