@@ -4,16 +4,21 @@
  */
 import { useState } from 'react';
 import { path, type Garden, type SessionMessages, type Turn, type TurnDetail } from './api.ts';
-import { Badge, Card, Empty, Facts, Muted, Section, Show, clip, controlStyle, statusTone, useLoad, when } from './ui.tsx';
+import { Badge, Card, Empty, Facts, Mono, Section, Show, clip, statusTone, useLoad, when } from './ui.tsx';
 
 export function TurnList({ turns }: { turns: readonly Turn[] }) {
   if (turns.length === 0) return <Empty what="turns" />;
   return (
     <>
       {turns.map((turn, index) => (
-        <Card key={`${turn.timestamp}-${index}`}>
-          <Muted>{turn.authorName ?? turn.role} · {when(turn.timestamp)}</Muted>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{clip(turn.content)}</div>
+        <Card key={`${turn.timestamp}-${index}`} accent={turn.role === 'assistant' ? 'ok' : 'muted'}>
+          <div className="g-card-header" style={{ marginBottom: 6 }}>
+            <div className="g-card-title">
+              <Badge tone={turn.role === 'assistant' ? 'ok' : 'info'}>{turn.authorName ?? turn.role}</Badge>
+            </div>
+            <Mono>{when(turn.timestamp)}</Mono>
+          </div>
+          <div className="g-prose">{clip(turn.content)}</div>
         </Card>
       ))}
     </>
@@ -24,17 +29,19 @@ export function TurnList({ turns }: { turns: readonly Turn[] }) {
 export function TurnDetailView({ garden, conversationKey, turnId }: { garden: Garden; conversationKey: string; turnId: string }) {
   const detail = useLoad<TurnDetail>(garden.rest, path.sessionTurn(conversationKey, turnId), garden.scopeKey);
   return (
-    <Show loaded={detail}>
-      {({ turn }) => (
-        <Facts rows={[
-          ['Status', <Badge tone={statusTone(turn.record.status)}>{turn.record.status}</Badge>],
-          ['Prompt', [turn.record.versionPointers?.model, turn.record.versionPointers?.promptMode, turn.record.versionPointers?.promptHash].filter((v) => v !== undefined).join(' · ') || '—'],
-          ['Memories recalled', turn.retrievals.length === 0 ? 'none' : turn.retrievals.map((r) => `${r.count}${r.retrievalSource === undefined ? '' : ` (${r.retrievalSource})`}`).join(', ')],
-          ['Memories written', String(turn.record.extractedMemoryIds.length)],
-          ['Tools', turn.record.toolCalls.length === 0 ? 'none' : turn.record.toolCalls.map((t) => `${t.toolName}${t.outcome === undefined ? '' : ` (${t.outcome})`}`).join(', ')],
-        ]} />
-      )}
-    </Show>
+    <div className="g-detail-well">
+      <Show loaded={detail}>
+        {({ turn }) => (
+          <Facts rows={[
+            ['Status', <Badge tone={statusTone(turn.record.status)}>{turn.record.status}</Badge>],
+            ['Prompt', <Mono>{[turn.record.versionPointers?.model, turn.record.versionPointers?.promptMode, turn.record.versionPointers?.promptHash].filter((v) => v !== undefined).join(' · ') || '—'}</Mono>],
+            ['Memories recalled', turn.retrievals.length === 0 ? 'none' : turn.retrievals.map((r) => `${r.count}${r.retrievalSource === undefined ? '' : ` (${r.retrievalSource})`}`).join(', ')],
+            ['Memories written', String(turn.record.extractedMemoryIds.length)],
+            ['Tools', turn.record.toolCalls.length === 0 ? 'none' : turn.record.toolCalls.map((t) => `${t.toolName}${t.outcome === undefined ? '' : ` (${t.outcome})`}`).join(', ')],
+          ]} />
+        )}
+      </Show>
+    </div>
   );
 }
 
@@ -42,22 +49,34 @@ export function Conversation({ garden, conversationKey }: { garden: Garden; conv
   const messages = useLoad<SessionMessages>(garden.rest, path.sessionMessages(conversationKey), garden.scopeKey);
   const [turnId, setTurnId] = useState<string | null>(null);
   return (
-    <Show loaded={messages}>
-      {(m) => (
-        <>
-          <Section title="Turns">
-            {m.turns.length === 0 ? <Empty what="recorded turns" /> : m.turns.map(({ record }) => (
-              <Card key={record.turnId} label={`turn ${record.turnId}`}>
-                <button type="button" style={controlStyle} onClick={() => setTurnId(turnId === record.turnId ? null : record.turnId)}>{when(record.startedAt)}</button>{' '}
-                <Badge tone={statusTone(record.status)}>{record.status}</Badge>
-                <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{clip(record.userMessage?.content ?? '', 160)}</div>
-                {turnId === record.turnId && <TurnDetailView garden={garden} conversationKey={conversationKey} turnId={record.turnId} />}
-              </Card>
-            ))}
-          </Section>
-          <Section title="Messages"><TurnList turns={m.messages} /></Section>
-        </>
-      )}
-    </Show>
+    <div style={{ marginTop: 12 }}>
+      <Show loaded={messages}>
+        {(m) => (
+          <>
+            <Section title="Turns" kicker="Recorded provenance">
+              {m.turns.length === 0 ? <Empty what="recorded turns" /> : m.turns.map(({ record }) => {
+                const open = turnId === record.turnId;
+                return (
+                  <Card key={record.turnId} label={`turn ${record.turnId}`} accent={statusTone(record.status)} selected={open}>
+                    <div className="g-card-header">
+                      <div className="g-card-title">
+                        <button type="button" className="g-btn" onClick={() => setTurnId(open ? null : record.turnId)}>{when(record.startedAt)}</button>
+                        <Badge tone={statusTone(record.status)}>{record.status}</Badge>
+                      </div>
+                      <Mono>{record.turnId}</Mono>
+                    </div>
+                    <div className="g-prose" style={{ marginTop: 8 }}>{clip(record.userMessage?.content ?? '', 160)}</div>
+                    {open && <TurnDetailView garden={garden} conversationKey={conversationKey} turnId={record.turnId} />}
+                  </Card>
+                );
+              })}
+            </Section>
+            <Section title="Messages" kicker="Transcript">
+              <TurnList turns={m.messages} />
+            </Section>
+          </>
+        )}
+      </Show>
+    </div>
   );
 }

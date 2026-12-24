@@ -47,13 +47,14 @@ import {
   Facts,
   Failure,
   FilterBar,
+  Mono,
   Muted,
   Page,
   RestartNeeded,
   Section,
   Show,
-  controlStyle,
-  inputStyle,
+  StatGrid,
+  memoryTypeTone,
   statusTone,
   useLoad,
   useWrite,
@@ -92,47 +93,96 @@ function OverviewScreen({ garden }: { garden: Garden }) {
         return (
           <>
             {o.restartRequired && <RestartNeeded />}
-            <Facts rows={[
-              ['Companion', o.companionId],
+            <StatGrid items={[
               ['Model', `${o.model.provider} / ${o.model.modelId}`],
-              ['Capability tier', o.tier.tier],
-              ...(o.executionMode === undefined ? [] : [['Execution mode', `automata: ${o.executionMode.automata} · free time: ${o.executionMode.freeTime}`] as const]),
-              ['Latest session', o.latestSession === null ? '—' : `${o.latestSession.messageCount} messages, ${when(o.latestSession.lastActivityAt)}`],
+              ['Capability tier', o.tier.tier, 'info'],
+              ...(o.executionMode === undefined
+                ? []
+                : [['Execution mode', `automata: ${o.executionMode.automata} · free time: ${o.executionMode.freeTime}`] as const]),
+              ['Open concerns', String(o.openConcerns.length), o.openConcerns.length > 0 ? 'warn' : 'ok'],
+              ['Scheduled tasks', failedTasks.length > 0 ? `${failedTasks.length} failed / ${o.heartbeat.tasks.length}` : `${o.heartbeat.tasks.length} active`, failedTasks.length > 0 ? 'danger' : 'ok'],
             ]} />
             <FilterBar>
-              <button type="button" style={controlStyle} onClick={() => garden.navigate('/garden-automata')}>Audit automata</button>
-              <button type="button" style={controlStyle} onClick={() => garden.navigate('/garden-inner-life')}>Audit free time & introspection</button>
+              <button type="button" className="g-btn g-btn--primary" onClick={() => garden.navigate('/garden-automata')}>Audit automata</button>
+              <button type="button" className="g-btn" onClick={() => garden.navigate('/garden-inner-life')}>Audit free time & introspection</button>
+              <button type="button" className="g-btn" onClick={() => garden.navigate('/garden-sessions')}>Inspect sessions</button>
             </FilterBar>
-            {failedTasks.length > 0 && (
-              <Section title={`Failed scheduled tasks (${failedTasks.length})`}>
-                <ul>
-                  {failedTasks.map((task) => (
-                    <li key={task.id}>
-                      <Badge tone="danger">failed</Badge>{task.name} <Muted>· {task.lastError ?? task.lastOutcome ?? 'failed'}</Muted>
-                    </li>
-                  ))}
-                </ul>
-              </Section>
-            )}
-            <Section title="Open concerns">
-              {o.openConcerns.length === 0 ? <Empty what="open concerns" /> : <ul>{o.openConcerns.map((c) => <li key={c.id}>{c.text} <Muted>· {c.priority}</Muted></li>)}</ul>}
-            </Section>
-            <Section title="Focus"><FocusList focus={o.focus} /></Section>
-            <Section title="Emotion"><EmotionFacts emotion={o.emotion} /></Section>
-            <Section title="Heartbeat">
-              {o.heartbeat.tasks.length === 0 ? <Empty what="scheduled tasks" /> : (
-                <ul>
-                  {o.heartbeat.tasks.map((task) => (
-                    <li key={task.id}>
-                      {task.name}{' '}
-                      <Muted>· {task.state}{task.lastOutcome === undefined ? '' : ` · last ${task.lastOutcome}`}</Muted>
-                      {task.lastError !== undefined && task.lastError !== '' && <Badge tone="danger">{task.lastError}</Badge>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Section>
-            <Section title="Recent turns"><TurnList turns={o.recentTurns} /></Section>
+            <div className="g-split">
+              <div>
+                {failedTasks.length > 0 && (
+                  <Section title={`Failed scheduled tasks (${failedTasks.length})`} kicker="Attention needed">
+                    {failedTasks.map((task) => (
+                      <Card key={task.id} accent="danger">
+                        <div className="g-card-header">
+                          <div className="g-card-title">
+                            <Badge tone="danger">failed</Badge>
+                            <strong>{task.name}</strong>
+                          </div>
+                          <Mono>{task.id}</Mono>
+                        </div>
+                        <div style={{ marginTop: 6 }}>
+                          <Muted>{task.lastError ?? task.lastOutcome ?? 'failed'}</Muted>
+                        </div>
+                      </Card>
+                    ))}
+                  </Section>
+                )}
+                <Section title="Open concerns" kicker="Intention">
+                  {o.openConcerns.length === 0 ? <Empty what="open concerns" /> : (
+                    <ul className="g-list">
+                      {o.openConcerns.map((c) => (
+                        <li key={c.id}>
+                          <Badge tone={c.priority === 'high' ? 'danger' : 'warn'}>{c.priority}</Badge>
+                          <span>{c.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+                <Section title="Heartbeat" kicker="The Rhythms">
+                  {o.heartbeat.tasks.length === 0 ? <Empty what="scheduled tasks" /> : (
+                    <ul className="g-list">
+                      {o.heartbeat.tasks.map((task) => (
+                        <li key={task.id}>
+                          <div className="g-card-header">
+                            <div className="g-card-title">
+                              <strong>{task.name}</strong>
+                              <Badge tone={statusTone(task.state)}>{task.state}</Badge>
+                              {task.lastOutcome !== undefined && <Badge tone={statusTone(task.lastOutcome)}>last {task.lastOutcome}</Badge>}
+                            </div>
+                            {task.lastError !== undefined && task.lastError !== '' && <Badge tone="danger">{task.lastError}</Badge>}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Section>
+                <Section title="Recent turns" kicker="The Branches">
+                  <TurnList turns={o.recentTurns} />
+                </Section>
+              </div>
+              <div>
+                <Section title="Runtime posture" kicker="Companion">
+                  <Card accent="ok">
+                    <Facts rows={[
+                      ['Companion', <Mono>{o.companionId}</Mono>],
+                      ['Model', <Mono>{`${o.model.provider} / ${o.model.modelId}`}</Mono>],
+                      ['Capability tier', <Badge tone="info">{o.tier.tier}</Badge>],
+                      ...(o.executionMode === undefined ? [] : [['Execution mode', `automata: ${o.executionMode.automata} · free time: ${o.executionMode.freeTime}`] as const]),
+                      ['Latest session', o.latestSession === null ? '—' : `${o.latestSession.messageCount} messages, ${when(o.latestSession.lastActivityAt)}`],
+                    ]} />
+                  </Card>
+                </Section>
+                <Section title="Focus" kicker="Attention">
+                  <FocusList focus={o.focus} />
+                </Section>
+                <Section title="Emotion" kicker="Affective state">
+                  <Card accent="info">
+                    <EmotionFacts emotion={o.emotion} />
+                  </Card>
+                </Section>
+              </div>
+            </div>
           </>
         );
       }}
@@ -141,7 +191,13 @@ function OverviewScreen({ garden }: { garden: Garden }) {
 }
 
 function MemoryFacts({ memory }: { memory: Memory }) {
-  return <Muted>{memory.type} · {memory.sensitivity} · importance {memory.importance} · {when(memory.extractedAt)}</Muted>;
+  return (
+    <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+      <Badge tone={memoryTypeTone(memory.type)}>{memory.type}</Badge>
+      <Badge tone={memory.sensitivity === 'confidential' ? 'danger' : 'muted'}>{memory.sensitivity}</Badge>
+      <Muted>importance {memory.importance} · {when(memory.extractedAt)}</Muted>
+    </div>
+  );
 }
 
 /** One memory: its detail on request, and the redact, delete and restore writes. */
@@ -158,44 +214,50 @@ function MemoryRow({ garden, memory, onChanged, onDeleted }: { garden: Garden; m
     setReason('');
   };
   return (
-    <Card label={`memory ${memory.id}`}>
-      <div style={{ whiteSpace: 'pre-wrap' }}>{memory.text}</div>
+    <Card label={`memory ${memory.id}`} accent={memoryTypeTone(memory.type)} selected={editing !== null}>
+      <div className="g-prose">{memory.text}</div>
       <MemoryFacts memory={memory} />
       <Failure error={write.error} />
       {open && (
-        <Show loaded={detail}>
-          {({ memory: full }) => (
-            <Facts rows={[
-              ['Id', full.id],
-              ['Source', full.sourceType ?? '—'],
-              ['Written by', full.provenance?.toolName ?? '—'],
-              ['Confidence', full.confidence === undefined ? '—' : pad(full.confidence)],
-              ['Tags', [...(full.tags ?? []), ...(full.scopeTags ?? [])].join(', ') || '—'],
-            ]} />
-          )}
-        </Show>
+        <div className="g-detail-well">
+          <Show loaded={detail}>
+            {({ memory: full }) => (
+              <Facts rows={[
+                ['Id', <Mono>{full.id}</Mono>],
+                ['Source', full.sourceType ?? '—'],
+                ['Written by', <Mono>{full.provenance?.toolName ?? '—'}</Mono>],
+                ['Confidence', full.confidence === undefined ? '—' : pad(full.confidence)],
+                ['Tags', [...(full.tags ?? []), ...(full.scopeTags ?? [])].join(', ') || '—'],
+              ]} />
+            )}
+          </Show>
+        </div>
       )}
       {editing === 'redact' && (
-        <div>
-          <textarea aria-label="Redacted text" rows={3} style={{ ...inputStyle, width: '100%' }} value={text} onChange={(e) => setText(e.target.value)} />
-          <input aria-label="Reason" placeholder="Reason" style={inputStyle} value={reason} onChange={(e) => setReason(e.target.value)} />{' '}
-          <button type="button" style={controlStyle} disabled={write.busy || why === '' || text.trim() === ''}
-            onClick={() => write.run(path.patchMemory(memory.id), { method: 'PATCH', body: { text, reason: why } }, () => { close(); onChanged(); })}>Save redaction</button>{' '}
-          <button type="button" style={controlStyle} onClick={close}>Cancel</button>
+        <div className="g-form-stack">
+          <textarea aria-label="Redacted text" rows={3} className="g-textarea" value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="g-form-row">
+            <input aria-label="Reason" placeholder="Reason for redaction" className="g-input" style={{ flex: '1 1 200px' }} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="g-btn g-btn--primary" disabled={write.busy || why === '' || text.trim() === ''}
+              onClick={() => write.run(path.patchMemory(memory.id), { method: 'PATCH', body: { text, reason: why } }, () => { close(); onChanged(); })}>Save redaction</button>
+            <button type="button" className="g-btn" onClick={close}>Cancel</button>
+          </div>
         </div>
       )}
       {editing === 'delete' && (
-        <div>
-          <input aria-label="Reason" placeholder="Reason (optional)" style={inputStyle} value={reason} onChange={(e) => setReason(e.target.value)} />{' '}
-          <button type="button" style={controlStyle} disabled={write.busy} onClick={() => write.run<Deleted>(path.deleteMemory(memory.id), { method: 'POST', body: why === '' ? {} : { reason: why } }, onDeleted)}>Delete</button>{' '}
-          <button type="button" style={controlStyle} onClick={close}>Cancel</button>
+        <div className="g-form-stack">
+          <div className="g-form-row">
+            <input aria-label="Reason" placeholder="Reason (optional)" className="g-input" style={{ flex: '1 1 200px' }} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button type="button" className="g-btn g-btn--danger" disabled={write.busy} onClick={() => write.run<Deleted>(path.deleteMemory(memory.id), { method: 'POST', body: why === '' ? {} : { reason: why } }, onDeleted)}>Delete</button>
+            <button type="button" className="g-btn" onClick={close}>Cancel</button>
+          </div>
         </div>
       )}
       {editing === null && (
-        <div style={{ marginTop: 4 }}>
-          <button type="button" style={controlStyle} onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'Details'}</button>{' '}
-          <button type="button" style={controlStyle} onClick={() => { setText(memory.text); setEditing('redact'); }}>Redact…</button>{' '}
-          <button type="button" style={controlStyle} onClick={() => setEditing('delete')}>Delete…</button>
+        <div className="g-card-actions">
+          <button type="button" className="g-btn" onClick={() => setOpen(!open)}>{open ? 'Hide details' : 'Details'}</button>
+          <button type="button" className="g-btn" onClick={() => { setText(memory.text); setEditing('redact'); }}>Redact…</button>
+          <button type="button" className="g-btn g-btn--danger" onClick={() => setEditing('delete')}>Delete…</button>
         </div>
       )}
     </Card>
@@ -214,26 +276,32 @@ export function DeletionProposals({ garden }: { garden: Garden }) {
         <>
           <Failure error={write.error} />
           {d.pending.length === 0 ? <Empty what="deletions waiting for a decision" /> : d.pending.map((proposal) => (
-            <Card key={proposal.id} label={`proposal ${proposal.id}`}>
-              <div>{proposal.explanation}</div>
-              <Muted>{proposal.justificationCategory} · {proposal.status} · {when(proposal.proposedAt)}</Muted>
+            <Card key={proposal.id} label={`proposal ${proposal.id}`} accent={proposal.awaitingHostTurn === true ? 'warn' : 'danger'}>
+              <div className="g-prose">{proposal.explanation}</div>
+              <div style={{ marginTop: 8 }}>
+                <Badge tone="warn">{proposal.justificationCategory}</Badge>
+                <Badge tone={statusTone(proposal.status)}>{proposal.status}</Badge>
+                <Muted>{when(proposal.proposedAt)}</Muted>
+              </div>
               {proposal.awaitingHostTurn === true ? (
-                <p><Muted>The Hermes turn that asked for this is still deciding it.</Muted></p>
+                <p style={{ margin: '8px 0 0' }}><Muted>The Hermes turn that asked for this is still deciding it.</Muted></p>
               ) : (
-                <div style={{ marginTop: 4 }}>
-                  <button type="button" style={controlStyle} disabled={write.busy} onClick={() => decide(proposal, 'approve')}>Approve deletion</button>{' '}
-                  <button type="button" style={controlStyle} disabled={write.busy} onClick={() => decide(proposal, 'reject')}>Keep the memory</button>
+                <div className="g-card-actions">
+                  <button type="button" className="g-btn g-btn--danger" disabled={write.busy} onClick={() => decide(proposal, 'approve')}>Approve deletion</button>
+                  <button type="button" className="g-btn g-btn--positive" disabled={write.busy} onClick={() => decide(proposal, 'reject')}>Keep the memory</button>
                 </div>
               )}
             </Card>
           ))}
           {d.recoverable.length > 0 && (
-            <Section title="Recoverable">
+            <Section title="Recoverable" kicker="Soft-deleted">
               {d.recoverable.map((proposal) => (
-                <Card key={proposal.id} label={`recoverable ${proposal.id}`}>
-                  <div>{proposal.explanation}</div>
+                <Card key={proposal.id} label={`recoverable ${proposal.id}`} accent="muted">
+                  <div className="g-prose">{proposal.explanation}</div>
                   {proposal.deleteId !== undefined && (
-                    <button type="button" style={controlStyle} disabled={write.busy} onClick={() => restore(proposal.deleteId as string)}>Restore</button>
+                    <div className="g-card-actions">
+                      <button type="button" className="g-btn g-btn--positive" disabled={write.busy} onClick={() => restore(proposal.deleteId as string)}>Restore</button>
+                    </div>
                   )}
                 </Card>
               ))}
@@ -266,21 +334,26 @@ function MemoriesScreen({ garden, pane }: { garden: Garden; pane: PaneToggle | u
   ));
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); setQuery(draft.trim()); }}>
-        <input aria-label="Search memories" placeholder="Search memories" style={inputStyle} value={draft} onChange={(e) => setDraft(e.target.value)} />{' '}
-        <button type="submit" style={controlStyle}>Search</button>{' '}
-        {query !== '' && <button type="button" style={controlStyle} onClick={() => { setDraft(''); setQuery(''); }}>Show all</button>}
+      <form className="g-toolbar" onSubmit={(e) => { e.preventDefault(); setQuery(draft.trim()); }}>
+        <input aria-label="Search memories" placeholder="Search memories…" className="g-input" style={{ flex: '1 1 240px' }} value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <button type="submit" className="g-btn g-btn--primary">Search</button>
+        {query !== '' && <button type="button" className="g-btn" onClick={() => { setDraft(''); setQuery(''); }}>Show all</button>}
       </form>
       <Failure error={write.error} />
       {lastDeleted !== null && (
-        <p role="status">Memory deleted. <button type="button" style={controlStyle} disabled={write.busy} onClick={() => restore(lastDeleted.deleteId)}>Undo</button></p>
+        <p role="status" className="g-undo-bar">
+          <span>Memory deleted.</span>
+          <button type="button" className="g-btn g-btn--positive" disabled={write.busy} onClick={() => restore(lastDeleted.deleteId)}>Undo</button>
+        </p>
       )}
-      <Section title={query === '' ? 'Memories' : `Matching “${query}”`}>
+      <Section title={query === '' ? 'Memories' : `Matching “${query}”`} kicker="The Roots">
         {query === '' ? (
           <Show loaded={page}>
             {(p) => (
               <>
-                <p><Muted>{p.pagination.total} memories{p.withheldBySubjectAuthorizationCount === undefined || p.withheldBySubjectAuthorizationCount === 0 ? '' : `, ${p.withheldBySubjectAuthorizationCount} withheld`}</Muted></p>
+                <p style={{ margin: '0 0 10px' }}>
+                  <Muted>{p.pagination.total} memories{p.withheldBySubjectAuthorizationCount === undefined || p.withheldBySubjectAuthorizationCount === 0 ? '' : `, ${p.withheldBySubjectAuthorizationCount} withheld`}</Muted>
+                </p>
                 {list(p.memories)}
               </>
             )}
@@ -289,10 +362,13 @@ function MemoriesScreen({ garden, pane }: { garden: Garden; pane: PaneToggle | u
           <Show loaded={search}>{(s) => list(s.results)}</Show>
         )}
       </Section>
-      <Section title="Deletions the companion asked for">
-        {pane !== undefined && (
-          <p><button type="button" style={controlStyle} onClick={pane.toggle}>{pane.shown ? 'Hide the side pane' : 'Show beside the chat'}</button></p>
+      <Section
+        title="Deletions the companion asked for"
+        kicker="Consent gate"
+        right={pane !== undefined && (
+          <button type="button" className="g-btn" onClick={pane.toggle}>{pane.shown ? 'Hide the side pane' : 'Show beside the chat'}</button>
         )}
+      >
         <DeletionProposals garden={garden} />
       </Section>
     </>
@@ -302,11 +378,14 @@ function MemoriesScreen({ garden, pane }: { garden: Garden; pane: PaneToggle | u
 function History({ entries, onRollback, busy }: { entries: readonly HistoryEntry[]; onRollback: (version: number) => void; busy: boolean }) {
   if (entries.length === 0) return <Empty what="earlier versions" />;
   return (
-    <ul>
+    <ul className="g-list" style={{ marginTop: 8 }}>
       {entries.map((entry) => (
-        <li key={entry.version}>
-          v{entry.version} <Muted>· {entry.timestamp} · {entry.updatedBy}{entry.reason === undefined ? '' : ` · ${entry.reason}`}</Muted>{' '}
-          <button type="button" style={controlStyle} disabled={busy} onClick={() => onRollback(entry.version)}>Roll back to v{entry.version}</button>
+        <li key={entry.version} className="g-card-header">
+          <div>
+            <strong>v{entry.version}</strong>{' '}
+            <Muted>· {entry.timestamp} · {entry.updatedBy}{entry.reason === undefined ? '' : ` · ${entry.reason}`}</Muted>
+          </div>
+          <button type="button" className="g-btn" disabled={busy} onClick={() => onRollback(entry.version)}>Roll back to v{entry.version}</button>
         </li>
       ))}
     </ul>
@@ -325,20 +404,30 @@ function LayerRow({ garden, layer, canWrite, onChanged }: { garden: Garden; laye
     onChanged();
   };
   return (
-    <Card label={`layer ${layer.id}`}>
-      <strong>{layer.name}</strong> <Muted>{layer.identifier} · v{layer.version} · {layer.enabled ? 'on' : 'off'} · {layer.updatedAt}</Muted>
+    <Card label={`layer ${layer.id}`} accent={layer.enabled ? 'ok' : 'muted'} selected={content !== null || view !== null}>
+      <div className="g-card-header">
+        <div className="g-card-title">
+          <strong>{layer.name}</strong>
+          <Badge tone={layer.enabled ? 'ok' : 'muted'}>{layer.enabled ? 'on' : 'off'}</Badge>
+          <Badge tone="info">{layer.type}</Badge>
+          <Mono>{layer.identifier}</Mono>
+        </div>
+        <Muted>v{layer.version} · {layer.updatedAt}</Muted>
+      </div>
       <Failure error={write.error} />
       {content === null ? (
-        <div style={{ marginTop: 4 }}>
-          {editable && <button type="button" style={controlStyle} onClick={() => setContent(layer.content)}>Edit</button>}{' '}
-          <button type="button" style={controlStyle} onClick={() => setView(view === 'diff' ? null : 'diff')}>{view === 'diff' ? 'Hide change' : 'Last change'}</button>{' '}
-          <button type="button" style={controlStyle} onClick={() => setView(view === 'history' ? null : 'history')}>{view === 'history' ? 'Hide history' : 'History'}</button>
+        <div className="g-card-actions">
+          {editable && <button type="button" className="g-btn g-btn--primary" onClick={() => setContent(layer.content)}>Edit</button>}
+          <button type="button" className="g-btn" onClick={() => setView(view === 'diff' ? null : 'diff')}>{view === 'diff' ? 'Hide change' : 'Last change'}</button>
+          <button type="button" className="g-btn" onClick={() => setView(view === 'history' ? null : 'history')}>{view === 'history' ? 'Hide history' : 'History'}</button>
         </div>
       ) : (
-        <div>
-          <textarea aria-label={`${layer.name} content`} rows={8} style={{ ...inputStyle, width: '100%' }} value={content} onChange={(e) => setContent(e.target.value)} />
-          <button type="button" style={controlStyle} disabled={write.busy} onClick={() => write.run(path.layer(layer.id), { method: 'PATCH', body: { content } }, changed)}>Save</button>{' '}
-          <button type="button" style={controlStyle} onClick={() => setContent(null)}>Cancel</button>
+        <div className="g-form-stack">
+          <textarea aria-label={`${layer.name} content`} rows={8} className="g-textarea g-textarea--mono" value={content} onChange={(e) => setContent(e.target.value)} />
+          <div className="g-form-row">
+            <button type="button" className="g-btn g-btn--primary" disabled={write.busy} onClick={() => write.run(path.layer(layer.id), { method: 'PATCH', body: { content } }, changed)}>Save</button>
+            <button type="button" className="g-btn" onClick={() => setContent(null)}>Cancel</button>
+          </div>
         </div>
       )}
       {view === 'diff' && <LayerDiffView rest={garden.rest} layerId={layer.id} />}
@@ -361,55 +450,68 @@ function PersonaScreen({ garden }: { garden: Garden }) {
   return (
     <>
       <Failure error={write.error} />
-      <Section title="Persona card">
+      <Section title="Persona card" kicker="The Seeds">
         <Show loaded={identity}>
           {(i) => (
             <>
-              <p><Muted>Version {i.version}</Muted></p>
+              <p style={{ margin: '0 0 10px' }}><Badge tone="info">Version {i.version}</Badge></p>
               {CARD_FIELDS.map((name) => (
-                <Card key={name} label={`card ${name}`}>
-                  <Muted>{name}</Muted>
+                <Card key={name} label={`card ${name}`} selected={field?.name === name}>
+                  <div className="g-card-header" style={{ marginBottom: 6 }}>
+                    <div className="g-kicker" style={{ margin: 0 }}>{name}</div>
+                    {field?.name !== name && (
+                      <button type="button" className="g-btn" onClick={() => setField({ name, value: i.card.data[name] })}>Edit</button>
+                    )}
+                  </div>
                   {field?.name === name ? (
-                    <div>
-                      <textarea aria-label={name} rows={4} style={{ ...inputStyle, width: '100%' }} value={field.value} onChange={(e) => setField({ name, value: e.target.value })} />
-                      <button type="button" style={controlStyle} disabled={write.busy} onClick={() => write.run(path.identityField, { method: 'PATCH', body: { field: name, value: field.value } }, () => { setField(null); identity.reload(); })}>Save</button>{' '}
-                      <button type="button" style={controlStyle} onClick={() => setField(null)}>Cancel</button>
+                    <div className="g-form-stack" style={{ marginTop: 6, paddingTop: 6 }}>
+                      <textarea aria-label={name} rows={4} className="g-textarea" value={field.value} onChange={(e) => setField({ name, value: e.target.value })} />
+                      <div className="g-form-row">
+                        <button type="button" className="g-btn g-btn--primary" disabled={write.busy} onClick={() => write.run(path.identityField, { method: 'PATCH', body: { field: name, value: field.value } }, () => { setField(null); identity.reload(); })}>Save</button>
+                        <button type="button" className="g-btn" onClick={() => setField(null)}>Cancel</button>
+                      </div>
                     </div>
                   ) : (
-                    <>
-                      <div style={{ whiteSpace: 'pre-wrap' }}>{i.card.data[name] === '' ? <Muted>(empty)</Muted> : i.card.data[name]}</div>
-                      <button type="button" style={controlStyle} onClick={() => setField({ name, value: i.card.data[name] })}>Edit</button>
-                    </>
+                    <div className="g-prose">{i.card.data[name] === '' ? <Muted>(empty)</Muted> : i.card.data[name]}</div>
                   )}
                 </Card>
               ))}
-              <Section title="Card history">
+              <Section title="Card history" kicker="Revisions">
                 <History entries={i.history} busy={write.busy} onRollback={(version) => write.run(path.identityRollback, { method: 'POST', body: { version } }, identity.reload)} />
               </Section>
             </>
           )}
         </Show>
       </Section>
-      <Section title="Prompt layers">
+      <Section title="Prompt layers" kicker="The Soil">
         <Show loaded={prompts}>
           {(p) => p.layers.length === 0 ? <Empty what="prompt layers" /> : (
             <>{p.layers.map((l) => <LayerRow key={l.id} garden={garden} layer={l} canWrite={p.canWriteOperatorLayers} onChanged={prompts.reload} />)}</>
           )}
         </Show>
       </Section>
-      <Section title="Values">
+      <Section title="Values" kicker="The Journal">
         <Show loaded={constitution}>
           {(c) => c.companionLayer === null ? <Empty what="values the companion has derived yet" /> : (
-            <Card label="values"><Muted>{c.companionLayer.title} (the companion writes this layer)</Muted><div style={{ whiteSpace: 'pre-wrap' }}>{c.companionLayer.content}</div></Card>
+            <Card label="values" accent="info">
+              <div className="g-kicker" style={{ marginBottom: 6 }}>{c.companionLayer.title} (the companion writes this layer)</div>
+              <div className="g-prose">{c.companionLayer.content}</div>
+            </Card>
           )}
         </Show>
       </Section>
-      <Section title="North star">
+      <Section title="North star" kicker="Guiding principles">
         <Show loaded={northStar}>
           {(n) => n.items.length === 0 ? <Empty what="north-star items" /> : n.items.map((item) => (
-            <Card key={item.id} label={`north star ${item.id}`}>
-              <strong>{item.title}</strong> <Muted>· {item.scope} · {item.enabled ? 'on' : 'off'}</Muted>
-              <div style={{ whiteSpace: 'pre-wrap' }}>{item.content}</div>
+            <Card key={item.id} label={`north star ${item.id}`} accent={item.enabled ? 'warn' : 'muted'}>
+              <div className="g-card-header" style={{ marginBottom: 6 }}>
+                <div className="g-card-title">
+                  <strong>{item.title}</strong>
+                  <Badge tone={item.enabled ? 'ok' : 'muted'}>{item.enabled ? 'on' : 'off'}</Badge>
+                  <Muted>· {item.scope}</Muted>
+                </div>
+              </div>
+              <div className="g-prose">{item.content}</div>
             </Card>
           ))}
         </Show>
@@ -427,33 +529,57 @@ function PeopleScreen({ garden }: { garden: Garden }) {
     write.run(path.decideGraphProposal(proposal.id, decision), decision === 'approve' ? { method: 'POST', body: {} } : { method: 'POST' }, proposals.reload);
   return (
     <>
-      <Section title="Contacts">
+      <Section title="Contacts" kicker="The Visitors">
         <Show loaded={contacts}>
-          {(c) => c.contacts.length === 0 ? <Empty what="contacts" /> : c.contacts.map((contact) => (
-            <Card key={contact.id} label={`contact ${contact.id}`}>
-              <strong>{contact.displayName}</strong> <Muted>{contact.trustLevel} · {contact.relationshipType} · last seen {contact.lastSeen}</Muted>
-            </Card>
-          ))}
-        </Show>
-      </Section>
-      <Section title="Biographical claims">
-        <Show loaded={claims}>
-          {(c) => c.claims.length === 0 ? <Empty what="claims" /> : (
-            <ul>{c.claims.map((claim) => <li key={claim.id}>{claim.kind} <Muted>· {claim.status}{claim.derivation === undefined ? '' : ` · ${claim.derivation}`}</Muted></li>)}</ul>
+          {(c) => c.contacts.length === 0 ? <Empty what="contacts" /> : (
+            <div className="g-card-grid">
+              {c.contacts.map((contact) => (
+                <Card key={contact.id} label={`contact ${contact.id}`} accent="ok">
+                  <div className="g-card-header">
+                    <strong>{contact.displayName}</strong>
+                    <Badge tone="info">{contact.trustLevel}</Badge>
+                  </div>
+                  <div style={{ marginTop: 6 }}>
+                    <Muted>{contact.relationshipType} · last seen {contact.lastSeen}</Muted>
+                  </div>
+                </Card>
+              ))}
+            </div>
           )}
         </Show>
       </Section>
-      <Section title="Relationship proposals">
+      <Section title="Biographical claims" kicker="Social memory">
+        <Show loaded={claims}>
+          {(c) => c.claims.length === 0 ? <Empty what="claims" /> : (
+            <ul className="g-list">
+              {c.claims.map((claim) => (
+                <li key={claim.id}>
+                  <strong>{claim.kind}</strong>{' '}
+                  <Badge tone={statusTone(claim.status)}>{claim.status}</Badge>
+                  {claim.derivation !== undefined && <Muted>· {claim.derivation}</Muted>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Show>
+      </Section>
+      <Section title="Relationship proposals" kicker="Graph review">
         <Failure error={write.error} />
         <Show loaded={proposals}>
           {(p) => p.proposals.length === 0 ? <Empty what="relationship proposals" /> : p.proposals.map((proposal) => (
-            <Card key={proposal.id} label={`relationship ${proposal.id}`}>
-              {proposal.sourceDisplayName} → {proposal.targetDisplayName}: {proposal.relationshipType} <Badge tone={statusTone(proposal.status)}>{proposal.status}</Badge>
-              <div><Muted>{proposal.rationale}</Muted></div>
+            <Card key={proposal.id} label={`relationship ${proposal.id}`} accent={statusTone(proposal.status)}>
+              <div className="g-card-header">
+                <div className="g-card-title">
+                  <strong>{proposal.sourceDisplayName} → {proposal.targetDisplayName}</strong>
+                  <Muted>: {proposal.relationshipType}</Muted>
+                </div>
+                <Badge tone={statusTone(proposal.status)}>{proposal.status}</Badge>
+              </div>
+              <div style={{ marginTop: 6 }}><Muted>{proposal.rationale}</Muted></div>
               {proposal.status === 'pending' && (
-                <div style={{ marginTop: 4 }}>
-                  <button type="button" style={controlStyle} disabled={write.busy} onClick={() => decide(proposal, 'approve')}>Approve</button>{' '}
-                  <button type="button" style={controlStyle} disabled={write.busy} onClick={() => decide(proposal, 'reject')}>Reject</button>
+                <div className="g-card-actions">
+                  <button type="button" className="g-btn g-btn--positive" disabled={write.busy} onClick={() => decide(proposal, 'approve')}>Approve</button>
+                  <button type="button" className="g-btn g-btn--danger" disabled={write.busy} onClick={() => decide(proposal, 'reject')}>Reject</button>
                 </div>
               )}
             </Card>
@@ -489,7 +615,8 @@ function SessionsScreen({ garden }: { garden: Garden }) {
               <input
                 aria-label="Filter sessions"
                 placeholder="Filter by session or space id…"
-                style={inputStyle}
+                className="g-input"
+                style={{ flex: '1 1 220px' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -498,13 +625,22 @@ function SessionsScreen({ garden }: { garden: Garden }) {
               <Chip active={kind === 'hermes'} onClick={() => setKind('hermes')}>Hermes</Chip>
               <Chip active={kind === 'internal'} onClick={() => setKind('internal')}>Internal</Chip>
             </FilterBar>
-            {visible.length === 0 ? <Empty what="sessions" /> : visible.map((row) => (
-              <Card key={row.sessionId} label={`session ${row.sessionId}`}>
-                <button type="button" style={controlStyle} onClick={() => setOpen(open === row.channelId ? null : row.channelId)}>{row.channelId}</button>{' '}
-                <Muted>{row.messageCount} messages · {when(row.lastActivityAt)}</Muted>
-                {open === row.channelId && <Conversation garden={garden} conversationKey={row.channelId} />}
-              </Card>
-            ))}
+            {visible.length === 0 ? <Empty what="sessions" /> : visible.map((row) => {
+              const isOpen = open === row.channelId;
+              const isFreeTime = row.channelId.includes('free-time') || row.channelId.includes('reflection');
+              return (
+                <Card key={row.sessionId} label={`session ${row.sessionId}`} accent={isFreeTime ? 'info' : 'ok'} selected={isOpen} interactive>
+                  <div className="g-card-header">
+                    <div className="g-card-title">
+                      <button type="button" className={isOpen ? 'g-btn g-btn--primary' : 'g-btn'} onClick={() => setOpen(isOpen ? null : row.channelId)}>{row.channelId}</button>
+                      {isFreeTime && <Badge tone="info">inner</Badge>}
+                    </div>
+                    <Muted>{row.messageCount} messages · {when(row.lastActivityAt)}</Muted>
+                  </div>
+                  {isOpen && <Conversation garden={garden} conversationKey={row.channelId} />}
+                </Card>
+              );
+            })}
           </>
         );
       }}
@@ -542,21 +678,33 @@ function SettingsScreen({ garden }: { garden: Garden }) {
         <>
           {saved && <RestartNeeded />}
           <Failure error={invalid ?? write.error} />
-          <Section title="Model">
-            <Facts rows={[['Provider', s.model.provider], ['Model', s.model.modelId]]} />
-            <p><Muted>Set in the standalone config.</Muted></p>
-          </Section>
-          <Section title="Capability tier">
-            <select aria-label="Capability tier" style={controlStyle} value={tier ?? s.tier.tier} onChange={(e) => setTier(e.target.value)}>
-              {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>{' '}
-            <button type="button" style={controlStyle} disabled={write.busy || tier === null || tier === s.tier.tier}
-              onClick={() => write.run(path.tier, { method: 'PUT', body: { tier, customTokens: s.tier.customTokens } }, done)}>Save tier</button>
-          </Section>
-          <Section title="Scheduler">
-            <textarea aria-label="Scheduler settings" rows={16} style={{ ...inputStyle, width: '100%', fontFamily: 'var(--font-mono, monospace)' }}
-              value={scheduler ?? JSON.stringify(s.scheduler, null, 2)} onChange={(e) => setScheduler(e.target.value)} />
-            <button type="button" style={controlStyle} disabled={write.busy || scheduler === null} onClick={() => saveScheduler(scheduler ?? '')}>Save scheduler</button>
+          <div className="g-split">
+            <Section title="Model" kicker="Active inference">
+              <Card accent="ok">
+                <Facts rows={[['Provider', <Mono>{s.model.provider}</Mono>], ['Model', <Mono>{s.model.modelId}</Mono>]]} />
+                <p style={{ margin: '10px 0 0' }}><Muted>Set in the standalone config.</Muted></p>
+              </Card>
+            </Section>
+            <Section title="Capability tier" kicker="Context budget">
+              <Card accent="info">
+                <div className="g-form-row">
+                  <select aria-label="Capability tier" className="g-select" value={tier ?? s.tier.tier} onChange={(e) => setTier(e.target.value)}>
+                    {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                  <button type="button" className="g-btn g-btn--primary" disabled={write.busy || tier === null || tier === s.tier.tier}
+                    onClick={() => write.run(path.tier, { method: 'PUT', body: { tier, customTokens: s.tier.customTokens } }, done)}>Save tier</button>
+                </div>
+              </Card>
+            </Section>
+          </div>
+          <Section title="Scheduler" kicker="Owner configuration" description="Mutable scheduler policy owned by this companion. Saved edits take effect after restarting Lite.">
+            <Card>
+              <textarea aria-label="Scheduler settings" rows={16} className="g-textarea g-textarea--mono"
+                value={scheduler ?? JSON.stringify(s.scheduler, null, 2)} onChange={(e) => setScheduler(e.target.value)} />
+              <div className="g-card-actions">
+                <button type="button" className="g-btn g-btn--primary" disabled={write.busy || scheduler === null} onClick={() => saveScheduler(scheduler ?? '')}>Save scheduler</button>
+              </div>
+            </Card>
           </Section>
         </>
       )}

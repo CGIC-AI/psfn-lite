@@ -112,76 +112,1171 @@ function lineDiff(before, after) {
   return out;
 }
 
+// integrations/hermes/desktop/src/theme.ts
+import { useEffect } from "react";
+var STYLE_ELEMENT_ID = "psfn-garden-styles";
+var STORAGE_KEY = "psfn_lite.garden.themeMode";
+function readThemeMode() {
+  if (typeof globalThis.localStorage === "undefined") return "auto";
+  try {
+    const raw = globalThis.localStorage.getItem(STORAGE_KEY);
+    return raw === "light" || raw === "dark" || raw === "auto" ? raw : "auto";
+  } catch {
+    return "auto";
+  }
+}
+function writeThemeMode(mode) {
+  if (typeof globalThis.localStorage === "undefined") return;
+  try {
+    globalThis.localStorage.setItem(STORAGE_KEY, mode);
+  } catch {
+  }
+}
+var GARDEN_CSS = `
+.psfn-garden {
+  --g-bark-50: #ffffff;
+  --g-bark-100: #faf8f3;
+  --g-bark-200: #f4f1e8;
+  --g-bark-300: #e6e0d2;
+  --g-bark-400: #cec6b6;
+
+  --g-shadow-400: #978e80;
+  --g-shadow-500: #897f70;
+  --g-shadow-600: #7a7162;
+  --g-shadow-700: #5d564b;
+  --g-shadow-800: #3d3931;
+  --g-shadow-900: #26231e;
+
+  --g-gold-50: #fbf5e4;
+  --g-gold-100: #f5e9c8;
+  --g-gold-200: #ead799;
+  --g-gold-300: #dfc372;
+  --g-gold-400: #cfaa47;
+  --g-gold-500: #c29a2b;
+  --g-gold-600: #9e7b1d;
+  --g-gold-700: #7f6117;
+  --g-gold-800: #604812;
+
+  --g-moss-50: #eef5ee;
+  --g-moss-100: #dceadc;
+  --g-moss-200: #bad5bc;
+  --g-moss-300: #8eb590;
+  --g-moss-400: #669267;
+  --g-moss-500: #4f7a52;
+  --g-moss-600: #416845;
+  --g-moss-700: #3a5c3c;
+  --g-moss-800: #304b32;
+
+  --g-petal-50: #f6edf3;
+  --g-petal-100: #eedce8;
+  --g-petal-200: #ddbbd0;
+  --g-petal-300: #c58eae;
+  --g-petal-400: #a9678d;
+  --g-petal-500: #8a4f72;
+  --g-petal-600: #76415f;
+  --g-petal-700: #63364f;
+
+  --g-wilt-50: #fbede9;
+  --g-wilt-100: #f6dcd4;
+  --g-wilt-200: #edbaab;
+  --g-wilt-300: #da8974;
+  --g-wilt-400: #c66850;
+  --g-wilt-500: #b4523a;
+  --g-wilt-600: #98412d;
+  --g-wilt-700: #7e3526;
+  --g-wilt-800: #662b20;
+
+  --g-canvas: var(--g-bark-100);
+  --g-surface: var(--g-bark-50);
+  --g-sunken: var(--g-bark-200);
+  --g-line: var(--g-bark-300);
+  --g-ink: var(--g-shadow-900);
+  --g-muted: var(--g-shadow-600);
+  --g-primary-ink: #ffffff;
+
+  --g-font-serif: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --g-font-sans: 'Inter', var(--dt-font-sans, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  --g-font-mono: 'IBM Plex Mono', var(--dt-font-mono, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace);
+
+  --g-radius-card: 12px;
+  --g-radius-control: 10px;
+  --g-shadow-card: 0 1px 2px rgb(38 35 30 / 0.04), 0 1px 12px rgb(38 35 30 / 0.03);
+  --g-shadow-raised: 0 8px 24px rgb(38 35 30 / 0.08), 0 2px 6px rgb(38 35 30 / 0.05);
+
+  color-scheme: light;
+  background: var(--g-canvas);
+  color: var(--g-ink);
+  font-family: var(--g-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  box-sizing: border-box;
+}
+
+:root.dark .psfn-garden[data-garden-mode="auto"],
+:root[data-hermes-mode="dark"] .psfn-garden[data-garden-mode="auto"],
+.psfn-garden[data-garden-mode="dark"] {
+  --g-bark-50: #1e1b17;
+  --g-bark-100: #151310;
+  --g-bark-200: #26221c;
+  --g-bark-300: #3a332a;
+  --g-bark-400: #554b3d;
+
+  --g-shadow-400: #786f60;
+  --g-shadow-500: #938978;
+  --g-shadow-600: #aea392;
+  --g-shadow-700: #cfc6b6;
+  --g-shadow-800: #e7e0d3;
+  --g-shadow-900: #f4efe4;
+
+  --g-gold-50: #282113;
+  --g-gold-100: #352b18;
+  --g-gold-200: #4c3d20;
+  --g-gold-300: #765f2a;
+  --g-gold-400: #b89438;
+  --g-gold-500: #d1a942;
+  --g-gold-600: #b68e28;
+  --g-gold-700: #e7c86f;
+  --g-gold-800: #f3dc98;
+
+  --g-moss-50: #162318;
+  --g-moss-100: #1d3020;
+  --g-moss-200: #2b452f;
+  --g-moss-300: #47724d;
+  --g-moss-400: #68996e;
+  --g-moss-500: #78ad7e;
+  --g-moss-600: #4f7f54;
+  --g-moss-700: #9ed0a3;
+  --g-moss-800: #c6e9c9;
+
+  --g-petal-50: #261821;
+  --g-petal-100: #34202d;
+  --g-petal-200: #4e2f44;
+  --g-petal-300: #754767;
+  --g-petal-400: #ad6d92;
+  --g-petal-500: #c584aa;
+  --g-petal-600: #8e5275;
+  --g-petal-700: #e2aecb;
+
+  --g-wilt-50: #2b1813;
+  --g-wilt-100: #3b2019;
+  --g-wilt-200: #572f25;
+  --g-wilt-300: #874737;
+  --g-wilt-400: #c66850;
+  --g-wilt-500: #db7960;
+  --g-wilt-600: #b4523a;
+  --g-wilt-700: #eea390;
+  --g-wilt-800: #f8cbbd;
+
+  --g-primary-ink: #17140e;
+  --g-shadow-card: 0 1px 2px rgb(0 0 0 / 0.34), 0 1px 12px rgb(0 0 0 / 0.22);
+  --g-shadow-raised: 0 8px 24px rgb(0 0 0 / 0.44), 0 2px 6px rgb(0 0 0 / 0.28);
+
+  color-scheme: dark;
+}
+
+.psfn-garden *,
+.psfn-garden *::before,
+.psfn-garden *::after {
+  box-sizing: border-box;
+}
+
+.psfn-garden ::selection {
+  background: var(--g-gold-100);
+  color: var(--g-ink);
+}
+
+.psfn-garden::-webkit-scrollbar,
+.psfn-garden *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.psfn-garden::-webkit-scrollbar-track,
+.psfn-garden *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.psfn-garden::-webkit-scrollbar-thumb,
+.psfn-garden *::-webkit-scrollbar-thumb {
+  background: var(--g-bark-400);
+  border-radius: 999px;
+}
+
+/* Page shell */
+.psfn-garden.g-page {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.psfn-garden.g-pane {
+  height: 100%;
+  overflow: auto;
+  padding: 14px 14px 20px;
+}
+
+.psfn-garden.g-inline-card {
+  background: transparent;
+  margin: 4px 0;
+}
+
+/* Sticky frosted Garden header */
+.psfn-garden .g-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--g-canvas) 93%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--g-line);
+}
+
+.psfn-garden .g-header-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 14px 22px 0;
+}
+
+.psfn-garden .g-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.psfn-garden .g-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.psfn-garden .g-emblem {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid var(--g-gold-300);
+  background: var(--g-gold-50);
+  color: var(--g-gold-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--g-shadow-card);
+}
+
+.psfn-garden .g-emblem-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--g-moss-500);
+  border: 2px solid var(--g-canvas);
+}
+
+.psfn-garden .g-title-group {
+  min-width: 0;
+}
+
+.psfn-garden .g-kicker {
+  font-family: var(--g-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--g-muted);
+  margin: 0 0 2px;
+}
+
+.psfn-garden .g-page-title {
+  font-family: var(--g-font-serif);
+  font-size: clamp(1.375rem, 1.2rem + 0.55vw, 1.75rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--g-ink);
+  margin: 0;
+  text-wrap: balance;
+}
+
+.psfn-garden .g-page-subtitle {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--g-muted);
+  max-width: 70ch;
+}
+
+.psfn-garden .g-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.psfn-garden .g-filigree {
+  height: 1px;
+  margin-top: 12px;
+  background: linear-gradient(to right, var(--g-gold-300), var(--g-line) 55%, transparent);
+}
+
+/* GardenTabBar (underline navigation) */
+.psfn-garden .g-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 2px;
+  margin: 2px -4px -1px;
+  padding: 0 4px;
+  scrollbar-width: none;
+}
+
+.psfn-garden .g-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.psfn-garden .g-nav-btn {
+  position: relative;
+  flex: 0 0 auto;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--g-muted);
+  font-family: var(--g-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 10px 11px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  border-radius: 8px 8px 0 0;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.psfn-garden .g-nav-btn:hover {
+  color: var(--g-ink);
+  background: color-mix(in srgb, var(--g-gold-50) 65%, transparent);
+}
+
+.psfn-garden .g-nav-btn[aria-current="page"] {
+  color: var(--g-ink);
+  font-weight: 600;
+}
+
+.psfn-garden .g-nav-btn[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--g-gold-500);
+}
+
+.psfn-garden .g-nav-btn:focus-visible {
+  outline: 2px solid var(--g-gold-600);
+  outline-offset: -2px;
+}
+
+/* Main content well */
+.psfn-garden .g-body {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 22px 36px;
+}
+
+/* Sections */
+.psfn-garden .g-section {
+  margin: 22px 0 0;
+}
+
+.psfn-garden .g-section:first-child {
+  margin-top: 0;
+}
+
+.psfn-garden .g-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 9px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--g-line);
+}
+
+.psfn-garden .g-section-title {
+  font-family: var(--g-font-serif);
+  font-size: 1.075rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--g-ink);
+  margin: 0;
+}
+
+.psfn-garden .g-section-desc {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--g-muted);
+}
+
+/* Cards */
+.psfn-garden .g-card {
+  background: var(--g-surface);
+  border: 1px solid var(--g-line);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-card);
+  padding: 13px 15px;
+  margin: 8px 0;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.psfn-garden .g-card:focus-within {
+  border-color: var(--g-gold-300);
+  box-shadow: var(--g-shadow-raised);
+}
+
+.psfn-garden .g-card--ok {
+  border-left: 4px solid var(--g-moss-400);
+}
+
+.psfn-garden .g-card--warn {
+  border-left: 4px solid var(--g-gold-400);
+}
+
+.psfn-garden .g-card--danger {
+  border-left: 4px solid var(--g-wilt-400);
+}
+
+.psfn-garden .g-card--info {
+  border-left: 4px solid var(--g-petal-400);
+}
+
+.psfn-garden .g-card--muted {
+  border-left: 4px solid var(--g-bark-400);
+}
+
+.psfn-garden .g-card--selected {
+  background: var(--g-gold-50);
+  border-color: var(--g-gold-300);
+  border-left: 4px solid var(--g-gold-400);
+}
+
+@media (hover: hover) {
+  .psfn-garden .g-card--interactive:hover {
+    border-color: var(--g-gold-300);
+    box-shadow: var(--g-shadow-raised);
+  }
+}
+
+.psfn-garden .g-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.psfn-garden .g-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.psfn-garden .g-card-title strong {
+  color: var(--g-ink);
+  font-weight: 600;
+}
+
+.psfn-garden .g-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+/* Hairline-divided Metric Strip (Garden StatGrid) */
+.psfn-garden .g-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+  gap: 1px;
+  background: var(--g-line);
+  border: 1px solid var(--g-line);
+  border-radius: var(--g-radius-card);
+  overflow: hidden;
+  box-shadow: var(--g-shadow-card);
+  margin: 4px 0 14px;
+}
+
+.psfn-garden .g-metric {
+  background: var(--g-surface);
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.psfn-garden .g-metric-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--g-muted);
+}
+
+.psfn-garden .g-metric-value {
+  font-family: var(--g-font-serif);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--g-ink);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.psfn-garden .g-metric-value--badge {
+  font-family: var(--g-font-sans);
+  font-size: 13px;
+}
+
+/* Multi-column layouts */
+.psfn-garden .g-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.psfn-garden .g-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+}
+
+.psfn-garden .g-card-grid .g-card {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .psfn-garden .g-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .psfn-garden .g-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .psfn-garden .g-header-inner {
+    padding: 12px 14px 0;
+  }
+  .psfn-garden .g-body {
+    padding: 14px 14px 28px;
+  }
+}
+
+/* Status dot pills */
+.psfn-garden .g-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--g-line);
+  background: var(--g-sunken);
+  color: var(--g-muted);
+  font-family: var(--g-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.psfn-garden .g-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.psfn-garden .g-badge--ok {
+  border-color: var(--g-moss-300);
+  background: var(--g-moss-50);
+  color: var(--g-moss-700);
+}
+
+.psfn-garden .g-badge--warn {
+  border-color: var(--g-gold-300);
+  background: var(--g-gold-50);
+  color: var(--g-gold-700);
+}
+
+.psfn-garden .g-badge--danger {
+  border-color: var(--g-wilt-300);
+  background: var(--g-wilt-50);
+  color: var(--g-wilt-700);
+}
+
+.psfn-garden .g-badge--info {
+  border-color: var(--g-petal-200);
+  background: var(--g-petal-50);
+  color: var(--g-petal-700);
+}
+
+.psfn-garden .g-badge--muted {
+  border-color: var(--g-line);
+  background: var(--g-sunken);
+  color: var(--g-muted);
+}
+
+/* Toolbar & segmented filter bar */
+.psfn-garden .g-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  margin: 8px 0 12px;
+  background: var(--g-surface);
+  border: 1px solid var(--g-line);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-card);
+}
+
+/* Controls & buttons */
+.psfn-garden .g-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 31px;
+  padding: 5px 11px;
+  border-radius: var(--g-radius-control);
+  border: 1px solid var(--g-line);
+  background: var(--g-surface);
+  color: var(--g-ink);
+  font-family: var(--g-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgb(38 35 30 / 0.03);
+  transition: border-color 130ms ease, background-color 130ms ease, color 130ms ease, transform 80ms ease;
+}
+
+.psfn-garden .g-btn:hover:not(:disabled) {
+  border-color: var(--g-gold-300);
+  background: var(--g-gold-50);
+  color: var(--g-ink);
+}
+
+.psfn-garden .g-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.psfn-garden .g-btn:focus-visible,
+.psfn-garden .g-input:focus-visible,
+.psfn-garden .g-select:focus-visible,
+.psfn-garden .g-textarea:focus-visible,
+.psfn-garden .g-chip:focus-visible {
+  outline: 2px solid var(--g-gold-600);
+  outline-offset: 2px;
+}
+
+.psfn-garden .g-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.psfn-garden .g-btn--primary {
+  border-color: var(--g-gold-600);
+  background: var(--g-gold-600);
+  color: var(--g-primary-ink);
+}
+
+.psfn-garden .g-btn--primary:hover:not(:disabled) {
+  border-color: var(--g-gold-500);
+  background: var(--g-gold-500);
+  color: var(--g-primary-ink);
+}
+
+.psfn-garden .g-btn--positive {
+  border-color: var(--g-moss-300);
+  background: var(--g-moss-50);
+  color: var(--g-moss-700);
+}
+
+.psfn-garden .g-btn--positive:hover:not(:disabled) {
+  border-color: var(--g-moss-400);
+  background: var(--g-moss-100);
+  color: var(--g-moss-800);
+}
+
+.psfn-garden .g-btn--danger {
+  border-color: var(--g-wilt-300);
+  background: var(--g-wilt-50);
+  color: var(--g-wilt-700);
+}
+
+.psfn-garden .g-btn--danger:hover:not(:disabled) {
+  border-color: var(--g-wilt-400);
+  background: var(--g-wilt-100);
+  color: var(--g-wilt-800);
+}
+
+/* Filter chips */
+.psfn-garden .g-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 29px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--g-sunken);
+  color: var(--g-muted);
+  font-family: var(--g-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.psfn-garden .g-chip:hover {
+  background: var(--g-gold-50);
+  color: var(--g-ink);
+}
+
+.psfn-garden .g-chip--active {
+  background: var(--g-gold-200);
+  border-color: var(--g-gold-400);
+  color: var(--g-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(38 35 30 / 0.06);
+}
+
+/* Form inputs */
+.psfn-garden .g-input,
+.psfn-garden .g-select,
+.psfn-garden .g-textarea {
+  border: 1px solid var(--g-line);
+  border-radius: var(--g-radius-control);
+  background: var(--g-surface);
+  color: var(--g-ink);
+  font-family: var(--g-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 6px 10px;
+  min-height: 31px;
+  transition: border-color 130ms ease, box-shadow 130ms ease;
+}
+
+.psfn-garden .g-input::placeholder,
+.psfn-garden .g-textarea::placeholder {
+  color: var(--g-shadow-400);
+}
+
+.psfn-garden .g-input:focus,
+.psfn-garden .g-select:focus,
+.psfn-garden .g-textarea:focus {
+  border-color: var(--g-gold-400);
+}
+
+.psfn-garden .g-textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.psfn-garden .g-textarea--mono {
+  font-family: var(--g-font-mono);
+  font-size: 12px;
+  background: var(--g-sunken);
+}
+
+/* Text & metadata helpers */
+.psfn-garden .g-muted {
+  color: var(--g-muted);
+  font-size: 12.5px;
+}
+
+.psfn-garden .g-mono {
+  font-family: var(--g-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+}
+
+.psfn-garden .g-prose {
+  white-space: pre-wrap;
+  color: var(--g-ink);
+  line-height: 1.55;
+  font-size: 13.5px;
+}
+
+.psfn-garden .g-quote {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  border-left: 3px solid var(--g-petal-300);
+  background: var(--g-sunken);
+  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--g-shadow-800);
+}
+
+/* Definition list facts */
+.psfn-garden .g-facts {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+
+.psfn-garden .g-fact-row {
+  display: contents;
+}
+
+.psfn-garden .g-fact-row > dt,
+.psfn-garden .g-fact-row > dd {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--g-sunken);
+}
+
+.psfn-garden .g-fact-row:last-child > dt,
+.psfn-garden .g-fact-row:last-child > dd {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.psfn-garden .g-fact-row > dt {
+  padding-right: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--g-muted);
+}
+
+.psfn-garden .g-fact-row > dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--g-ink);
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* Clean lists */
+.psfn-garden .g-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--g-surface);
+  border: 1px solid var(--g-line);
+  border-radius: var(--g-radius-card);
+  box-shadow: var(--g-shadow-card);
+  overflow: hidden;
+}
+
+.psfn-garden .g-list > li {
+  padding: 10px 14px;
+  border-top: 1px solid var(--g-line);
+  font-size: 13.5px;
+}
+
+.psfn-garden .g-list > li:first-child {
+  border-top: none;
+}
+
+.psfn-garden .g-list > li:hover {
+  background: var(--g-canvas);
+}
+
+.psfn-garden .g-evidence-list {
+  margin: 6px 0 0;
+  padding: 6px 10px 6px 24px;
+  background: var(--g-sunken);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--g-muted);
+}
+
+.psfn-garden .g-evidence-list li {
+  margin: 2px 0;
+}
+
+/* Empty, Loading, Error, Status banners */
+.psfn-garden .g-empty {
+  border: 1px dashed var(--g-line);
+  border-radius: var(--g-radius-card);
+  background: color-mix(in srgb, var(--g-surface) 72%, transparent);
+  padding: 18px 16px;
+  margin: 8px 0;
+  text-align: center;
+  color: var(--g-muted);
+  font-size: 13px;
+}
+
+.psfn-garden .g-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  margin: 8px 0;
+  border: 1px dashed var(--g-line);
+  border-radius: var(--g-radius-card);
+  background: color-mix(in srgb, var(--g-surface) 75%, transparent);
+  color: var(--g-muted);
+  font-size: 13px;
+}
+
+.psfn-garden .g-loading-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--g-gold-500);
+  animation: g-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes g-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.psfn-garden .g-alert {
+  margin: 10px 0;
+  padding: 11px 14px;
+  border-radius: var(--g-radius-control);
+  border: 1px solid var(--g-wilt-300);
+  border-left: 4px solid var(--g-wilt-400);
+  background: var(--g-wilt-50);
+  color: var(--g-wilt-800);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.psfn-garden .g-hint {
+  margin: -4px 0 12px;
+  padding: 9px 13px;
+  border-radius: var(--g-radius-control);
+  border: 1px solid var(--g-gold-300);
+  background: var(--g-gold-50);
+  color: var(--g-gold-800);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.psfn-garden .g-notice {
+  margin: 10px 0 14px;
+  padding: 11px 14px;
+  border-radius: var(--g-radius-control);
+  border: 1px solid var(--g-gold-300);
+  border-left: 4px solid var(--g-gold-500);
+  background: var(--g-gold-50);
+  color: var(--g-gold-800);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.psfn-garden .g-undo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-radius: var(--g-radius-control);
+  border: 1px solid var(--g-moss-300);
+  border-left: 4px solid var(--g-moss-400);
+  background: var(--g-moss-50);
+  color: var(--g-moss-800);
+  font-size: 13px;
+}
+
+/* Diff viewer */
+.psfn-garden .g-diff {
+  margin: 10px 0 2px;
+  padding: 10px 0;
+  border-radius: var(--g-radius-control);
+  border: 1px solid var(--g-line);
+  background: var(--g-sunken);
+  font-family: var(--g-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.psfn-garden .g-diff-line {
+  padding: 1px 12px;
+}
+
+.psfn-garden .g-diff-line--added {
+  background: var(--g-moss-50);
+  color: var(--g-moss-800);
+  border-left: 3px solid var(--g-moss-400);
+}
+
+.psfn-garden .g-diff-line--removed {
+  background: var(--g-wilt-50);
+  color: var(--g-wilt-800);
+  border-left: 3px solid var(--g-wilt-400);
+  text-decoration: line-through;
+}
+
+/* Emotion VAD bars */
+.psfn-garden .g-meter-row {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 12px;
+}
+
+.psfn-garden .g-meter-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--g-sunken);
+  overflow: hidden;
+  border: 1px solid var(--g-line);
+}
+
+.psfn-garden .g-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--g-gold-500);
+}
+
+.psfn-garden .g-meter-fill--petal {
+  background: var(--g-petal-500);
+}
+
+.psfn-garden .g-meter-fill--moss {
+  background: var(--g-moss-500);
+}
+
+/* Inline form stacking */
+.psfn-garden .g-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-sunken);
+}
+
+.psfn-garden .g-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.psfn-garden .g-detail-well {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--g-radius-control);
+  background: var(--g-sunken);
+  border: 1px solid var(--g-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psfn-garden .g-loading-dot {
+    animation: none;
+  }
+  .psfn-garden .g-btn,
+  .psfn-garden .g-card,
+  .psfn-garden .g-nav-btn,
+  .psfn-garden .g-chip {
+    transition: none;
+  }
+}
+`;
+var styleMountCount = 0;
+function mountGardenStyles() {
+  if (typeof document === "undefined") return () => void 0;
+  styleMountCount += 1;
+  if (document.getElementById(STYLE_ELEMENT_ID) === null) {
+    const style = document.createElement("style");
+    style.id = STYLE_ELEMENT_ID;
+    style.textContent = GARDEN_CSS;
+    document.head.append(style);
+  }
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    styleMountCount = Math.max(0, styleMountCount - 1);
+    if (styleMountCount === 0) {
+      document.getElementById(STYLE_ELEMENT_ID)?.remove();
+    }
+  };
+}
+function useGardenStyles() {
+  useEffect(() => mountGardenStyles(), []);
+}
+
 // integrations/hermes/desktop/src/ui.tsx
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect as useEffect2, useState } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var SCREENS = [
-  { key: "overview", path: "/garden", title: "Overview" },
-  { key: "memories", path: "/garden-memories", title: "Memories" },
-  { key: "persona", path: "/garden-persona", title: "Persona & prompts" },
-  { key: "people", path: "/garden-people", title: "People" },
-  { key: "sessions", path: "/garden-sessions", title: "Sessions" },
-  { key: "inner-life", path: "/garden-inner-life", title: "Inner life" },
-  { key: "automata", path: "/garden-automata", title: "Automata" },
-  { key: "settings", path: "/garden-settings", title: "Settings" }
+  { key: "overview", path: "/garden", title: "Overview", gardenName: "The Trunk", subtitle: "Companion posture, heartbeat, concerns, and recent turns." },
+  { key: "memories", path: "/garden-memories", title: "Memories", gardenName: "The Roots", subtitle: "Stored memories, redactions, and deletion proposals." },
+  { key: "persona", path: "/garden-persona", title: "Persona & prompts", gardenName: "The Seeds & Soil", subtitle: "Identity card, prompt layers, values, and north star." },
+  { key: "people", path: "/garden-people", title: "People", gardenName: "The Visitors", subtitle: "Contacts, biographical claims, and relationship proposals." },
+  { key: "sessions", path: "/garden-sessions", title: "Sessions", gardenName: "The Branches", subtitle: "Conversation spaces, recorded turns, and tool provenance." },
+  { key: "inner-life", path: "/garden-inner-life", title: "Inner life", gardenName: "The Rhythms", subtitle: "Free time, introspection consent, reflections, concerns, and schedules." },
+  { key: "automata", path: "/garden-automata", title: "Automata", gardenName: "Durable Workers", subtitle: "Automata Bus health, coverage, runs, findings, and lessons." },
+  { key: "settings", path: "/garden-settings", title: "Settings", gardenName: "The Climate", subtitle: "Model posture, capability tier, and owner scheduler configuration." }
 ];
 var RefreshEpoch = createContext(0);
-var muted = { color: "var(--ui-text-tertiary, #888)" };
-var box = {
-  border: "1px solid var(--ui-border, rgba(127,127,127,0.25))",
-  background: "var(--ui-bg-secondary, rgba(127,127,127,0.05))",
-  borderRadius: 6,
-  padding: "8px 10px",
-  margin: "6px 0"
-};
-var controlStyle = {
-  border: "1px solid var(--ui-border, rgba(127,127,127,0.35))",
-  background: "var(--ui-bg-tertiary, rgba(127,127,127,0.12))",
-  color: "var(--ui-text-primary, inherit)",
-  borderRadius: 5,
-  padding: "3px 8px",
-  fontSize: "0.85rem"
-};
-var inputStyle = {
-  ...controlStyle,
-  background: "var(--ui-bg-primary, transparent)"
-};
-var BADGE_COLORS = {
-  ok: { color: "#2ea043", borderColor: "rgba(46,160,67,0.45)", background: "rgba(46,160,67,0.12)" },
-  warn: { color: "#d29922", borderColor: "rgba(210,153,34,0.45)", background: "rgba(210,153,34,0.12)" },
-  danger: { color: "var(--ui-text-danger, #e5534b)", borderColor: "rgba(229,83,75,0.45)", background: "rgba(229,83,75,0.12)" },
-  info: { color: "#58a6ff", borderColor: "rgba(88,166,255,0.45)", background: "rgba(88,166,255,0.12)" },
-  muted: { color: "var(--ui-text-tertiary, #888)", borderColor: "var(--ui-border, rgba(127,127,127,0.3))", background: "rgba(127,127,127,0.08)" }
-};
 function Badge({ tone = "muted", children }) {
-  return /* @__PURE__ */ jsx("span", { style: {
-    display: "inline-block",
-    fontSize: "0.75rem",
-    lineHeight: 1.3,
-    padding: "1px 6px",
-    borderRadius: 999,
-    border: "1px solid",
-    marginRight: 4,
-    ...BADGE_COLORS[tone]
-  }, children });
+  return /* @__PURE__ */ jsx("span", { className: `g-badge g-badge--${tone}`, children });
 }
 function statusTone(status) {
   if (status === void 0) return "muted";
   const s = status.toLowerCase();
-  if (s === "healthy" || s === "completed" || s === "succeeded" || s === "ok" || s === "verified" || s === "ready" || s === "fresh" || s === "on" || s === "enabled") return "ok";
-  if (s === "failed" || s === "degraded" || s === "denied" || s === "rejected" || s === "unavailable" || s === "error") return "danger";
-  if (s === "running" || s === "active" || s === "pending" || s === "stale" || s === "building" || s === "unverified" || s === "silenced" || s === "hosted") return "warn";
-  if (s === "in-core" || s === "queued") return "info";
+  if (s === "healthy" || s === "completed" || s === "succeeded" || s === "ok" || s === "verified" || s === "ready" || s === "fresh" || s === "on" || s === "enabled" || s === "current") return "ok";
+  if (s === "failed" || s === "degraded" || s === "denied" || s === "rejected" || s === "unavailable" || s === "error" || s === "blocked") return "danger";
+  if (s === "running" || s === "active" || s === "pending" || s === "stale" || s === "building" || s === "unverified" || s === "silenced" || s === "hosted" || s === "paused") return "warn";
+  if (s === "in-core" || s === "queued" || s === "emotional" || s === "relational") return "info";
+  return "muted";
+}
+function memoryTypeTone(type) {
+  if (type === void 0) return "muted";
+  const t = type.toLowerCase();
+  if (t === "episodic" || t === "semantic") return "ok";
+  if (t === "emotional" || t === "relational") return "info";
+  if (t === "boundary") return "danger";
+  if (t === "reflection") return "warn";
   return "muted";
 }
 function StatGrid({ items }) {
-  return /* @__PURE__ */ jsx("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 8, margin: "8px 0" }, children: items.map(([label, value, tone]) => /* @__PURE__ */ jsxs("div", { style: { ...box, margin: 0 }, children: [
-    /* @__PURE__ */ jsx("div", { style: { ...muted, fontSize: "0.75rem", marginBottom: 2 }, children: label }),
-    /* @__PURE__ */ jsx("div", { style: { fontWeight: 600, fontSize: "0.9rem" }, children: tone === void 0 ? value : /* @__PURE__ */ jsx(Badge, { tone, children: value }) })
+  return /* @__PURE__ */ jsx("div", { className: "g-metric-grid", children: items.map(([label, value, tone]) => /* @__PURE__ */ jsxs("div", { className: "g-metric", children: [
+    /* @__PURE__ */ jsx("div", { className: "g-metric-label", children: label }),
+    /* @__PURE__ */ jsx("div", { className: tone === void 0 ? "g-metric-value" : "g-metric-value g-metric-value--badge", children: tone === void 0 ? value : /* @__PURE__ */ jsx(Badge, { tone, children: value }) })
   ] }, label)) });
 }
 function FilterBar({ children }) {
-  return /* @__PURE__ */ jsx("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, margin: "6px 0" }, children });
+  return /* @__PURE__ */ jsx("div", { className: "g-toolbar", children });
 }
 function Chip({ active, onClick, children }) {
   return /* @__PURE__ */ jsx(
@@ -190,12 +1285,7 @@ function Chip({ active, onClick, children }) {
       type: "button",
       "aria-pressed": active,
       onClick,
-      style: {
-        ...controlStyle,
-        fontWeight: active ? 600 : 400,
-        borderColor: active ? "#58a6ff" : "var(--ui-border, rgba(127,127,127,0.35))",
-        background: active ? "rgba(88,166,255,0.16)" : "var(--ui-bg-tertiary, rgba(127,127,127,0.08))"
-      },
+      className: active ? "g-chip g-chip--active" : "g-chip",
       children
     }
   );
@@ -204,7 +1294,7 @@ function useLoad(rest, path2, scopeKey) {
   const refreshEpoch = useContext(RefreshEpoch);
   const [state, setState] = useState({ data: null, error: null, loading: path2 !== null });
   const [generation, setGeneration] = useState(0);
-  useEffect(() => {
+  useEffect2(() => {
     if (path2 === null) return void 0;
     let current = true;
     setState((previous) => ({ ...previous, loading: true }));
@@ -242,74 +1332,156 @@ function useWrite(rest) {
   }, [rest]);
   return { busy, error, run };
 }
+function GardenGlyph() {
+  return /* @__PURE__ */ jsxs("svg", { width: "20", height: "20", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "1.75", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+    /* @__PURE__ */ jsx("path", { d: "M12 20V9" }),
+    /* @__PURE__ */ jsx("path", { d: "M12 13C12 9 8.5 6 4.5 6C4.5 10.5 7.5 13.5 12 13Z" }),
+    /* @__PURE__ */ jsx("path", { d: "M12 11C12 7 15.5 4 19.5 4C19.5 8.5 16.5 11.5 12 11Z" }),
+    /* @__PURE__ */ jsx("path", { d: "M8 20H16" })
+  ] });
+}
+function RefreshGlyph() {
+  return /* @__PURE__ */ jsxs("svg", { width: "13", height: "13", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+    /* @__PURE__ */ jsx("path", { d: "M21 12a9 9 0 1 1-2.64-6.36" }),
+    /* @__PURE__ */ jsx("polyline", { points: "21 3 21 9 15 9" })
+  ] });
+}
+var NEXT_THEME = {
+  auto: "light",
+  light: "dark",
+  dark: "auto"
+};
+var THEME_LABEL = {
+  auto: "Theme: Auto",
+  light: "Theme: Parchment",
+  dark: "Theme: Dusk"
+};
 function Page({ garden, screen, children }) {
-  const title = SCREENS.find((s) => s.key === screen)?.title ?? "Garden";
+  useGardenStyles();
+  const meta = SCREENS.find((s) => s.key === screen) ?? SCREENS[0];
   const [refreshEpoch, setRefreshEpoch] = useState(0);
-  return /* @__PURE__ */ jsx(RefreshEpoch.Provider, { value: refreshEpoch, children: /* @__PURE__ */ jsxs("div", { style: { padding: "12px 16px", overflow: "auto", height: "100%", boxSizing: "border-box" }, "data-garden-screen": screen, children: [
-    /* @__PURE__ */ jsxs("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }, children: [
-      /* @__PURE__ */ jsx("nav", { "aria-label": "Garden", style: { display: "flex", flexWrap: "wrap", gap: 4 }, children: SCREENS.map((s) => /* @__PURE__ */ jsx(
+  const [themeMode, setThemeMode] = useState(() => readThemeMode());
+  const cycleTheme = () => {
+    const next = NEXT_THEME[themeMode];
+    setThemeMode(next);
+    writeThemeMode(next);
+  };
+  return /* @__PURE__ */ jsx(RefreshEpoch.Provider, { value: refreshEpoch, children: /* @__PURE__ */ jsxs("div", { className: "psfn-garden g-page", "data-garden-screen": screen, "data-garden-mode": themeMode, children: [
+    /* @__PURE__ */ jsx("header", { className: "g-header", children: /* @__PURE__ */ jsxs("div", { className: "g-header-inner", children: [
+      /* @__PURE__ */ jsxs("div", { className: "g-header-top", children: [
+        /* @__PURE__ */ jsxs("div", { className: "g-brand-row", children: [
+          /* @__PURE__ */ jsxs("div", { className: "g-emblem", "aria-hidden": "true", children: [
+            /* @__PURE__ */ jsx(GardenGlyph, {}),
+            /* @__PURE__ */ jsx("span", { className: "g-emblem-dot" })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "g-title-group", children: [
+            /* @__PURE__ */ jsxs("div", { className: "g-kicker", children: [
+              "Garden · ",
+              meta.gardenName
+            ] }),
+            /* @__PURE__ */ jsx("h1", { className: "g-page-title", children: meta.title }),
+            /* @__PURE__ */ jsx("p", { className: "g-page-subtitle", children: meta.subtitle })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs("div", { className: "g-header-actions", children: [
+          garden.profile !== void 0 && garden.profile !== null && garden.profile !== "" && /* @__PURE__ */ jsxs(Badge, { tone: "info", children: [
+            "profile: ",
+            garden.profile
+          ] }),
+          /* @__PURE__ */ jsx("button", { type: "button", className: "g-btn", title: "Switch Garden theme between host auto, sunlit Parchment, and Dusk conservatory", onClick: cycleTheme, children: THEME_LABEL[themeMode] }),
+          /* @__PURE__ */ jsxs("button", { type: "button", className: "g-btn", onClick: () => setRefreshEpoch((n) => n + 1), children: [
+            /* @__PURE__ */ jsx(RefreshGlyph, {}),
+            "Refresh"
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ jsx("div", { className: "g-filigree" }),
+      /* @__PURE__ */ jsx("nav", { "aria-label": "Garden", className: "g-nav", children: SCREENS.map((s) => /* @__PURE__ */ jsx(
         "button",
         {
           type: "button",
           "aria-current": s.key === screen ? "page" : void 0,
           onClick: () => garden.navigate(s.path),
-          style: {
-            ...controlStyle,
-            fontWeight: s.key === screen ? 600 : 400,
-            borderColor: s.key === screen ? "#58a6ff" : "var(--ui-border, rgba(127,127,127,0.35))",
-            background: s.key === screen ? "rgba(88,166,255,0.16)" : "var(--ui-bg-tertiary, rgba(127,127,127,0.08))"
-          },
+          className: "g-nav-btn",
           children: s.title
         },
         s.key
-      )) }),
-      /* @__PURE__ */ jsxs("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-        garden.profile !== void 0 && garden.profile !== null && garden.profile !== "" && /* @__PURE__ */ jsxs(Badge, { tone: "info", children: [
-          "profile: ",
-          garden.profile
-        ] }),
-        /* @__PURE__ */ jsx("button", { type: "button", style: controlStyle, onClick: () => setRefreshEpoch((n) => n + 1), children: "Refresh" })
-      ] })
-    ] }),
-    /* @__PURE__ */ jsx("h1", { style: { fontSize: "1.1rem", margin: "4px 0 10px" }, children: title }),
-    children
+      )) })
+    ] }) }),
+    /* @__PURE__ */ jsx("main", { className: "g-body", children })
   ] }) });
 }
-function Section({ title, children }) {
-  return /* @__PURE__ */ jsxs("section", { style: { margin: "14px 0" }, children: [
-    /* @__PURE__ */ jsx("h2", { style: { fontSize: "0.95rem", margin: "0 0 6px" }, children: title }),
+function Section({
+  title,
+  kicker,
+  description,
+  right,
+  children
+}) {
+  return /* @__PURE__ */ jsxs("section", { className: "g-section", children: [
+    /* @__PURE__ */ jsxs("div", { className: "g-section-header", children: [
+      /* @__PURE__ */ jsxs("div", { children: [
+        kicker !== void 0 && /* @__PURE__ */ jsx("div", { className: "g-kicker", children: kicker }),
+        /* @__PURE__ */ jsx("h2", { className: "g-section-title", children: title }),
+        description !== void 0 && /* @__PURE__ */ jsx("p", { className: "g-section-desc", children: description })
+      ] }),
+      right !== void 0 && /* @__PURE__ */ jsx("div", { children: right })
+    ] }),
     children
   ] });
 }
-function Card({ children, label }) {
-  return /* @__PURE__ */ jsx("div", { style: box, "aria-label": label, children });
+function Card({
+  children,
+  label,
+  accent,
+  selected = false,
+  interactive = false
+}) {
+  const classes = ["g-card"];
+  if (selected) classes.push("g-card--selected");
+  else if (accent !== void 0) classes.push(`g-card--${accent}`);
+  if (interactive) classes.push("g-card--interactive");
+  return /* @__PURE__ */ jsx("div", { className: classes.join(" "), "aria-label": label, children });
 }
 function Muted({ children }) {
-  return /* @__PURE__ */ jsx("span", { style: muted, children });
+  return /* @__PURE__ */ jsx("span", { className: "g-muted", children });
+}
+function Mono({ children }) {
+  return /* @__PURE__ */ jsx("span", { className: "g-mono", children });
 }
 function Failure({ error }) {
-  return error === null ? null : /* @__PURE__ */ jsx("p", { role: "alert", style: { color: "var(--ui-text-danger, #e5534b)" }, children: error });
+  if (error === null) return null;
+  const looksUnbound = error.startsWith("404 ") || error.includes("404 not a Garden route");
+  return /* @__PURE__ */ jsxs(Fragment, { children: [
+    /* @__PURE__ */ jsx("p", { role: "alert", className: "g-alert", children: error }),
+    looksUnbound && /* @__PURE__ */ jsx("div", { className: "g-hint", children: "This agent profile does not expose PSFN Lite Garden routes. Switch to a companion profile backed by PSFN Lite in Hermes Desktop." })
+  ] });
 }
 function Show({ loaded, children }) {
   if (loaded.error !== null) return /* @__PURE__ */ jsx(Failure, { error: loaded.error });
-  if (loaded.data === null) return /* @__PURE__ */ jsx(Muted, { children: "Loading…" });
+  if (loaded.data === null) {
+    return /* @__PURE__ */ jsxs("div", { className: "g-loading", children: [
+      /* @__PURE__ */ jsx("span", { className: "g-loading-dot", "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx("span", { children: "Loading…" })
+    ] });
+  }
   return /* @__PURE__ */ jsx(Fragment, { children: children(loaded.data) });
 }
 function Empty({ what }) {
-  return /* @__PURE__ */ jsx("p", { children: /* @__PURE__ */ jsxs(Muted, { children: [
+  return /* @__PURE__ */ jsxs("div", { className: "g-empty", children: [
     "No ",
     what,
     "."
-  ] }) });
+  ] });
 }
 function Facts({ rows }) {
-  return /* @__PURE__ */ jsx("dl", { style: { display: "grid", gridTemplateColumns: "max-content 1fr", gap: "3px 12px", margin: 0 }, children: rows.map(([label, value]) => /* @__PURE__ */ jsxs("div", { style: { display: "contents" }, children: [
-    /* @__PURE__ */ jsx("dt", { style: muted, children: label }),
-    /* @__PURE__ */ jsx("dd", { style: { margin: 0 }, children: value })
+  return /* @__PURE__ */ jsx("dl", { className: "g-facts", children: rows.map(([label, value]) => /* @__PURE__ */ jsxs("div", { className: "g-fact-row", children: [
+    /* @__PURE__ */ jsx("dt", { children: label }),
+    /* @__PURE__ */ jsx("dd", { children: value })
   ] }, label)) });
 }
 function RestartNeeded() {
-  return /* @__PURE__ */ jsxs("p", { role: "status", children: [
+  return /* @__PURE__ */ jsxs("p", { role: "status", className: "g-notice", children: [
     /* @__PURE__ */ jsx("strong", { children: "Restart Lite to apply the saved settings." }),
     " The running companion still uses the settings it started with."
   ] });
@@ -348,31 +1520,35 @@ function clip(text, limit = 240) {
 import { jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var MEMORY_DIRECTIVE = "garden-memory";
 var LAYER_DIFF_DIRECTIVE = "garden-layer-diff";
-var lineStyle = {
-  same: {},
-  added: { background: "var(--ui-diff-added, rgba(46,160,67,0.18))" },
-  removed: { background: "var(--ui-diff-removed, rgba(248,81,73,0.18))", textDecoration: "line-through" }
+var lineClass = {
+  same: "g-diff-line",
+  added: "g-diff-line g-diff-line--added",
+  removed: "g-diff-line g-diff-line--removed"
 };
 var mark = { same: " ", added: "+", removed: "−" };
 function MemoryDirective({ rest, attrs }) {
+  useGardenStyles();
   const id = attrs["id"] ?? "";
   const valid = MEMORY_ID.test(id);
   const detail = useLoad(rest, valid ? path.memory(id) : null);
+  const mode = readThemeMode();
   if (!valid) return /* @__PURE__ */ jsx2(Muted, { children: "(a memory card without a valid memory id)" });
-  return /* @__PURE__ */ jsx2(Show, { loaded: detail, children: ({ memory }) => /* @__PURE__ */ jsxs2(Card, { label: `memory ${memory.id}`, children: [
-    /* @__PURE__ */ jsx2("div", { style: { whiteSpace: "pre-wrap" }, children: memory.text }),
-    /* @__PURE__ */ jsxs2(Muted, { children: [
-      memory.type,
-      " · ",
-      memory.sensitivity,
-      " · importance ",
-      memory.importance,
-      " · ",
-      when(memory.extractedAt)
+  return /* @__PURE__ */ jsx2("div", { className: "psfn-garden g-inline-card", "data-garden-mode": mode, children: /* @__PURE__ */ jsx2(Show, { loaded: detail, children: ({ memory }) => /* @__PURE__ */ jsxs2(Card, { label: `memory ${memory.id}`, accent: memoryTypeTone(memory.type), children: [
+    /* @__PURE__ */ jsx2("div", { className: "g-prose", children: memory.text }),
+    /* @__PURE__ */ jsxs2("div", { style: { marginTop: 8 }, children: [
+      /* @__PURE__ */ jsx2(Badge, { tone: memoryTypeTone(memory.type), children: memory.type }),
+      /* @__PURE__ */ jsxs2(Muted, { children: [
+        memory.sensitivity,
+        " · importance ",
+        memory.importance,
+        " · ",
+        when(memory.extractedAt)
+      ] })
     ] })
-  ] }) });
+  ] }) }) });
 }
 function LayerDiffView({ rest, layerId }) {
+  useGardenStyles();
   const diff = useLoad(rest, path.layerDiff(layerId));
   if (diff.error !== null) return /* @__PURE__ */ jsxs2(Muted, { children: [
     "No change to show: ",
@@ -380,7 +1556,7 @@ function LayerDiffView({ rest, layerId }) {
   ] });
   return /* @__PURE__ */ jsx2(Show, { loaded: diff, children: (d) => {
     const lines = lineDiff(d.oldContent, d.newContent);
-    return /* @__PURE__ */ jsx2("pre", { "aria-label": `layer ${layerId} change`, style: { whiteSpace: "pre-wrap", fontFamily: "var(--font-mono, monospace)", fontSize: "0.8rem", margin: "6px 0" }, children: lines.map((line, index) => /* @__PURE__ */ jsxs2("div", { "data-diff": line.kind, style: lineStyle[line.kind], children: [
+    return /* @__PURE__ */ jsx2("pre", { "aria-label": `layer ${layerId} change`, className: "g-diff", children: lines.map((line, index) => /* @__PURE__ */ jsxs2("div", { "data-diff": line.kind, className: lineClass[line.kind], children: [
       mark[line.kind],
       " ",
       line.text
@@ -388,9 +1564,11 @@ function LayerDiffView({ rest, layerId }) {
   } });
 }
 function LayerDiffDirective({ rest, attrs }) {
+  useGardenStyles();
   const layerId = attrs["layer"] ?? "";
+  const mode = readThemeMode();
   if (!LAYER_ID.test(layerId)) return /* @__PURE__ */ jsx2(Muted, { children: "(a layer change without a valid layer id)" });
-  return /* @__PURE__ */ jsx2(LayerDiffView, { rest, layerId });
+  return /* @__PURE__ */ jsx2("div", { className: "psfn-garden g-inline-card", "data-garden-mode": mode, children: /* @__PURE__ */ jsx2(LayerDiffView, { rest, layerId }) });
 }
 
 // integrations/hermes/desktop/src/screens.tsx
@@ -408,17 +1586,17 @@ function countSummary(map) {
   return Object.entries(map).filter(([, count]) => count > 0).sort(([, a], [, b]) => b - a).map(([key, count]) => `${key}: ${count}`).join(", ");
 }
 function FindingBody({ finding }) {
-  return /* @__PURE__ */ jsxs3("div", { style: { marginTop: 4 }, children: [
-    /* @__PURE__ */ jsxs3("div", { children: [
+  return /* @__PURE__ */ jsxs3("div", { style: { marginTop: 8 }, children: [
+    /* @__PURE__ */ jsxs3("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 6 }, children: [
       /* @__PURE__ */ jsx3(Badge, { tone: statusTone(finding.verificationStatus), children: finding.verificationStatus }),
       finding.confidence !== void 0 && /* @__PURE__ */ jsxs3(Muted, { children: [
         "confidence ",
         finding.confidence.toFixed(2),
         " · "
       ] }),
-      /* @__PURE__ */ jsx3("span", { children: finding.claim })
+      /* @__PURE__ */ jsx3("span", { className: "g-prose", children: finding.claim })
     ] }),
-    finding.evidence !== void 0 && finding.evidence.length > 0 && /* @__PURE__ */ jsx3("ul", { style: { margin: "4px 0 0 18px", padding: 0 }, children: finding.evidence.map((ev, index) => /* @__PURE__ */ jsx3("li", { children: /* @__PURE__ */ jsx3(Muted, { children: [ev.kind, ev.label, ev.source, ev.ref, ev.summary].filter((v) => v !== void 0 && v !== "").join(" · ") || "evidence" }) }, `${ev.ref ?? ev.label ?? index}`)) })
+    finding.evidence !== void 0 && finding.evidence.length > 0 && /* @__PURE__ */ jsx3("ul", { className: "g-evidence-list", children: finding.evidence.map((ev, index) => /* @__PURE__ */ jsx3("li", { children: /* @__PURE__ */ jsx3(Mono, { children: [ev.kind, ev.label, ev.source, ev.ref, ev.summary].filter((v) => v !== void 0 && v !== "").join(" · ") || "evidence" }) }, `${ev.ref ?? ev.label ?? index}`)) })
   ] });
 }
 function CoverageRow({
@@ -434,11 +1612,11 @@ function CoverageRow({
   const outcomes = countSummary(seen?.outcomes);
   const degraded = seen?.degradationReasons ?? [];
   const selected = activeClass === id;
-  return /* @__PURE__ */ jsxs3(Card, { label: `automaton class ${id}`, children: [
-    /* @__PURE__ */ jsxs3("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }, children: [
-      /* @__PURE__ */ jsxs3("div", { children: [
-        /* @__PURE__ */ jsx3("strong", { children: id }),
-        " ",
+  const accent = seen === void 0 ? "muted" : statusTone(seen.health);
+  return /* @__PURE__ */ jsxs3(Card, { label: `automaton class ${id}`, accent, selected, interactive: true, children: [
+    /* @__PURE__ */ jsxs3("div", { className: "g-card-header", children: [
+      /* @__PURE__ */ jsxs3("div", { className: "g-card-title", children: [
+        /* @__PURE__ */ jsx3("strong", { className: "g-mono", children: id }),
         seen !== void 0 && /* @__PURE__ */ jsx3(Badge, { tone: statusTone(seen.health), children: seen.health }),
         seen?.exclusion !== void 0 && seen.exclusion !== null && /* @__PURE__ */ jsxs3(Badge, { tone: "muted", children: [
           "excluded: ",
@@ -446,9 +1624,9 @@ function CoverageRow({
         ] }),
         degraded.map((reason) => /* @__PURE__ */ jsx3(Badge, { tone: "danger", children: reason }, reason))
       ] }),
-      /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, onClick: () => onSelectClass(selected ? "" : id), children: selected ? "Clear class filter" : "Filter runs" })
+      /* @__PURE__ */ jsx3("button", { type: "button", className: selected ? "g-btn g-btn--primary" : "g-btn", onClick: () => onSelectClass(selected ? "" : id), children: selected ? "Clear class filter" : "Filter runs" })
     ] }),
-    /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
+    /* @__PURE__ */ jsx3("div", { style: { marginTop: 8 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
       workerKind,
       " · ",
       trigger,
@@ -459,7 +1637,7 @@ function CoverageRow({
       seen?.runs.completed === void 0 ? "" : `, ${seen.runs.completed} completed`,
       seen?.runs.cancelled !== void 0 && seen.runs.cancelled > 0 ? `, ${seen.runs.cancelled} cancelled` : ""
     ] }) }),
-    seen?.handoffs !== void 0 && /* @__PURE__ */ jsx3("div", { style: { marginTop: 2 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
+    seen?.handoffs !== void 0 && /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
       "handoffs: ",
       seen.handoffs.usefulHandoffs,
       " useful, ",
@@ -470,11 +1648,11 @@ function CoverageRow({
       seen.handoffs.emptyStreak > 0 ? `, empty streak ${seen.handoffs.emptyStreak}` : "",
       seen.terminalizationGaps !== void 0 && seen.terminalizationGaps > 0 ? `, ${seen.terminalizationGaps} terminalization gaps` : ""
     ] }) }),
-    outcomes !== "" && /* @__PURE__ */ jsx3("div", { style: { marginTop: 2 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
+    outcomes !== "" && /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
       "outcomes: ",
       outcomes
     ] }) }),
-    failures !== "" && /* @__PURE__ */ jsxs3("div", { style: { marginTop: 2 }, children: [
+    failures !== "" && /* @__PURE__ */ jsxs3("div", { style: { marginTop: 6 }, children: [
       /* @__PURE__ */ jsx3(Badge, { tone: "danger", children: "failures" }),
       /* @__PURE__ */ jsx3(Muted, { children: failures })
     ] })
@@ -484,54 +1662,52 @@ function RunCard({ run, inspected, onToggleInspect }) {
   const startMs = run.startedAtMs ?? run.createdAtMs;
   const elapsed = duration(startMs, run.finishedAtMs);
   const custody = countSummary(run.artifactCustody);
-  return /* @__PURE__ */ jsxs3(Card, { label: `run ${run.runId}`, children: [
-    /* @__PURE__ */ jsxs3("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }, children: [
-      /* @__PURE__ */ jsxs3("div", { children: [
+  return /* @__PURE__ */ jsxs3(Card, { label: `run ${run.runId}`, accent: statusTone(run.status), selected: inspected, interactive: true, children: [
+    /* @__PURE__ */ jsxs3("div", { className: "g-card-header", children: [
+      /* @__PURE__ */ jsxs3("div", { className: "g-card-title", children: [
         /* @__PURE__ */ jsx3("strong", { children: run.taskLabel ?? run.automatonClass }),
-        " ",
         /* @__PURE__ */ jsx3(Badge, { tone: statusTone(run.status), children: run.status }),
         run.outcome !== void 0 && /* @__PURE__ */ jsx3(Badge, { tone: "info", children: run.outcome }),
-        /* @__PURE__ */ jsx3(Muted, { children: run.automatonClass })
+        /* @__PURE__ */ jsx3(Mono, { children: run.automatonClass })
       ] }),
-      /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, onClick: onToggleInspect, children: inspected ? "All bus events" : "Inspect" })
+      /* @__PURE__ */ jsx3("button", { type: "button", className: inspected ? "g-btn g-btn--primary" : "g-btn", onClick: onToggleInspect, children: inspected ? "All bus events" : "Inspect" })
     ] }),
-    /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsx3(Facts, { rows: [
-      ["Run id", run.runId],
-      ...run.statusReason === void 0 ? [] : [["Reason", run.statusReason]],
+    /* @__PURE__ */ jsx3("div", { className: "g-detail-well", children: /* @__PURE__ */ jsx3(Facts, { rows: [
+      ["Run id", /* @__PURE__ */ jsx3(Mono, { children: run.runId })],
+      ...run.statusReason === void 0 ? [] : [["Reason", /* @__PURE__ */ jsx3(Mono, { children: run.statusReason })]],
       ...run.createdAtMs === void 0 && run.startedAtMs === void 0 ? [] : [["Time", `${when(startMs)}${elapsed === "—" ? "" : ` · ${elapsed}`}`]],
-      ...run.trigger === void 0 && run.workerId === void 0 ? [] : [["Worker", [run.trigger, run.workerId, run.workerGeneration === void 0 ? void 0 : `gen ${run.workerGeneration}`].filter((v) => v !== void 0).join(" · ")]],
+      ...run.trigger === void 0 && run.workerId === void 0 ? [] : [["Worker", /* @__PURE__ */ jsx3(Mono, { children: [run.trigger, run.workerId, run.workerGeneration === void 0 ? void 0 : `gen ${run.workerGeneration}`].filter((v) => v !== void 0).join(" · ") })]],
       ...run.promotionState === void 0 && run.foldState === void 0 ? [] : [["Lifecycle", [run.promotionState === void 0 ? void 0 : `promotion: ${run.promotionState}`, run.foldState === void 0 ? void 0 : `fold: ${run.foldState}`, run.retentionState === void 0 ? void 0 : `retention: ${run.retentionState}`].filter((v) => v !== void 0).join(" · ")]],
       ...run.artifactCount === void 0 ? [] : [["Artifacts", `${run.artifactCount}${custody === "" ? "" : ` (${custody})`}`]],
-      ...run.sessionIds === void 0 || run.sessionIds.length === 0 ? [] : [["Sessions", run.sessionIds.join(", ")]]
+      ...run.sessionIds === void 0 || run.sessionIds.length === 0 ? [] : [["Sessions", /* @__PURE__ */ jsx3(Mono, { children: run.sessionIds.join(", ") })]]
     ] }) })
   ] });
 }
 function BusEventCard({ event }) {
-  return /* @__PURE__ */ jsxs3(Card, { label: `bus event ${event.eventId}`, children: [
-    /* @__PURE__ */ jsxs3("div", { children: [
-      /* @__PURE__ */ jsxs3("strong", { children: [
-        "#",
-        event.sequence,
-        " ",
-        event.type
+  const accent = event.finding !== void 0 ? statusTone(event.finding.verificationStatus) : "info";
+  return /* @__PURE__ */ jsxs3(Card, { label: `bus event ${event.eventId}`, accent, children: [
+    /* @__PURE__ */ jsxs3("div", { className: "g-card-header", children: [
+      /* @__PURE__ */ jsxs3("div", { className: "g-card-title", children: [
+        /* @__PURE__ */ jsxs3("strong", { className: "g-mono", children: [
+          "#",
+          event.sequence,
+          " ",
+          event.type
+        ] }),
+        event.context?.automatonClass !== void 0 && /* @__PURE__ */ jsx3(Badge, { tone: "muted", children: event.context.automatonClass })
       ] }),
-      " ",
-      /* @__PURE__ */ jsx3(Muted, { children: whenIso(event.occurredAt) }),
-      event.context?.automatonClass !== void 0 && /* @__PURE__ */ jsxs3(Muted, { children: [
-        " · ",
-        event.context.automatonClass
-      ] }),
-      event.context?.runId !== void 0 && /* @__PURE__ */ jsxs3(Muted, { children: [
-        " · run ",
-        event.context.runId
-      ] })
+      /* @__PURE__ */ jsx3(Muted, { children: whenIso(event.occurredAt) })
     ] }),
+    event.context?.runId !== void 0 && /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
+      "run ",
+      /* @__PURE__ */ jsx3(Mono, { children: event.context.runId })
+    ] }) }),
     event.finding !== void 0 && /* @__PURE__ */ jsx3(FindingBody, { finding: event.finding }),
-    event.relation !== void 0 && /* @__PURE__ */ jsxs3("div", { style: { marginTop: 4 }, children: [
+    event.relation !== void 0 && /* @__PURE__ */ jsxs3("div", { className: "g-detail-well", children: [
       /* @__PURE__ */ jsx3(Badge, { tone: "info", children: event.relation.kind }),
       /* @__PURE__ */ jsxs3(Muted, { children: [
         "target ",
-        event.relation.targetEventId,
+        /* @__PURE__ */ jsx3(Mono, { children: event.relation.targetEventId }),
         " · ",
         event.relation.reason
       ] }),
@@ -540,42 +1716,43 @@ function BusEventCard({ event }) {
   ] });
 }
 function CurrentFindingCard({ item }) {
-  return /* @__PURE__ */ jsxs3(Card, { label: `finding ${item.eventId}`, children: [
-    /* @__PURE__ */ jsxs3("div", { children: [
-      /* @__PURE__ */ jsxs3("strong", { children: [
-        "#",
-        item.sequence
+  return /* @__PURE__ */ jsxs3(Card, { label: `finding ${item.eventId}`, accent: statusTone(item.finding.verificationStatus), children: [
+    /* @__PURE__ */ jsxs3("div", { className: "g-card-header", children: [
+      /* @__PURE__ */ jsxs3("div", { className: "g-card-title", children: [
+        /* @__PURE__ */ jsxs3("strong", { className: "g-mono", children: [
+          "#",
+          item.sequence
+        ] }),
+        item.context?.automatonClass !== void 0 && /* @__PURE__ */ jsx3(Badge, { tone: "muted", children: item.context.automatonClass })
       ] }),
-      " ",
-      /* @__PURE__ */ jsxs3(Muted, { children: [
-        whenIso(item.occurredAt),
-        item.context?.automatonClass === void 0 ? "" : ` · ${item.context.automatonClass}`,
-        item.context?.runId === void 0 ? "" : ` · run ${item.context.runId}`
-      ] })
+      /* @__PURE__ */ jsx3(Muted, { children: whenIso(item.occurredAt) })
     ] }),
+    item.context?.runId !== void 0 && /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
+      "run ",
+      /* @__PURE__ */ jsx3(Mono, { children: item.context.runId })
+    ] }) }),
     /* @__PURE__ */ jsx3(FindingBody, { finding: item.finding })
   ] });
 }
 function LessonCard({ group }) {
-  return /* @__PURE__ */ jsxs3(Card, { label: `lesson ${group.groupId}`, children: [
-    /* @__PURE__ */ jsxs3("div", { children: [
-      /* @__PURE__ */ jsx3("strong", { children: group.lessonCode }),
-      " ",
+  return /* @__PURE__ */ jsxs3(Card, { label: `lesson ${group.groupId}`, accent: group.contradiction?.present === true ? "warn" : "info", children: [
+    /* @__PURE__ */ jsx3("div", { className: "g-card-header", children: /* @__PURE__ */ jsxs3("div", { className: "g-card-title", children: [
+      /* @__PURE__ */ jsx3("strong", { className: "g-mono", children: group.lessonCode }),
       /* @__PURE__ */ jsx3(Badge, { tone: statusTone(group.evidenceQuality), children: group.evidenceQuality }),
       /* @__PURE__ */ jsx3(Badge, { tone: "muted", children: group.support }),
       group.contradiction?.present === true && /* @__PURE__ */ jsx3(Badge, { tone: "warn", children: "contradiction" }),
       group.inferenceOnly === true && /* @__PURE__ */ jsx3(Badge, { tone: "info", children: "candidate pattern" })
-    ] }),
-    /* @__PURE__ */ jsxs3(Muted, { children: [
+    ] }) }),
+    /* @__PURE__ */ jsx3("div", { style: { marginTop: 6 }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
       group.automatonClass,
       " · tool ",
-      group.toolName,
+      /* @__PURE__ */ jsx3(Mono, { children: group.toolName }),
       " · ",
       group.failureCategory,
       " · ",
       group.sourceCount,
       " source findings"
-    ] })
+    ] }) })
   ] });
 }
 function AutomataScreen({ garden }) {
@@ -623,18 +1800,18 @@ function AutomataScreen({ garden }) {
         ["Degraded classes", String(degradedClasses), degradedClasses > 0 ? "danger" : "ok"],
         ["Wired coverage", a.coverage?.eligibleCount !== void 0 && a.coverage.wiredCount !== void 0 ? `${a.coverage.wiredCount} / ${a.coverage.eligibleCount}` : `${a.classes.length} classes`, "info"]
       ] }),
-      busHealth !== void 0 && /* @__PURE__ */ jsx3(Section, { title: "Bus health", children: /* @__PURE__ */ jsx3(Facts, { rows: [
+      busHealth !== void 0 && /* @__PURE__ */ jsx3(Section, { title: "Bus health", kicker: "Automata Bus", children: /* @__PURE__ */ jsx3(Card, { accent: statusTone(busHealth.condition), children: /* @__PURE__ */ jsx3(Facts, { rows: [
         ["Condition", /* @__PURE__ */ jsxs3(Fragment2, { children: [
           /* @__PURE__ */ jsx3(Badge, { tone: statusTone(busHealth.condition), children: busHealth.condition }),
           /* @__PURE__ */ jsx3(Badge, { tone: statusTone(busHealth.freshness), children: busHealth.freshness })
         ] })],
         ...busHealth.degradationReasons === void 0 || busHealth.degradationReasons.length === 0 ? [] : [["Degradation reasons", /* @__PURE__ */ jsx3(Fragment2, { children: busHealth.degradationReasons.map((r) => /* @__PURE__ */ jsx3(Badge, { tone: "danger", children: r }, r)) })]],
         ...busHealth.indexState === void 0 ? [] : [["Index state", `${busHealth.indexState}${busHealth.reindexState === void 0 ? "" : ` · reindex ${busHealth.reindexState}`}`]],
-        ...busHealth.lastEventAt === void 0 ? [] : [["Last bus event", whenIso(busHealth.lastEventAt)]],
-        ...busHealth.oldestPendingAt === void 0 ? [] : [["Oldest pending index", whenIso(busHealth.oldestPendingAt)]],
-        ...busHealth.lastIndexFailureAt === void 0 ? [] : [["Last index failure", whenIso(busHealth.lastIndexFailureAt)]]
-      ] }) }),
-      /* @__PURE__ */ jsx3(Section, { title: "Classes", children: a.classes.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "automata" }) : /* @__PURE__ */ jsx3(Fragment2, { children: a.classes.map((c) => /* @__PURE__ */ jsx3(
+        ...busHealth.lastEventAt === void 0 ? [] : [["Last bus event", /* @__PURE__ */ jsx3(Mono, { children: whenIso(busHealth.lastEventAt) })]],
+        ...busHealth.oldestPendingAt === void 0 ? [] : [["Oldest pending index", /* @__PURE__ */ jsx3(Mono, { children: whenIso(busHealth.oldestPendingAt) })]],
+        ...busHealth.lastIndexFailureAt === void 0 ? [] : [["Last index failure", /* @__PURE__ */ jsx3(Mono, { children: whenIso(busHealth.lastIndexFailureAt) })]]
+      ] }) }) }),
+      /* @__PURE__ */ jsx3(Section, { title: "Classes", kicker: "Coverage & learning health", children: a.classes.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "automata" }) : /* @__PURE__ */ jsx3("div", { className: "g-card-grid", children: a.classes.map((c) => /* @__PURE__ */ jsx3(
         CoverageRow,
         {
           id: c.id,
@@ -647,11 +1824,11 @@ function AutomataScreen({ garden }) {
         },
         c.id
       )) }) }),
-      /* @__PURE__ */ jsxs3(Section, { title: "Recent runs", children: [
+      /* @__PURE__ */ jsxs3(Section, { title: "Recent runs", kicker: "Execution ledger", children: [
         /* @__PURE__ */ jsxs3(FilterBar, { children: [
-          /* @__PURE__ */ jsxs3("label", { children: [
-            /* @__PURE__ */ jsx3(Muted, { children: "Class " }),
-            /* @__PURE__ */ jsxs3("select", { "aria-label": "Filter runs by class", style: controlStyle, value: classId, onChange: (e) => selectClass(e.target.value), children: [
+          /* @__PURE__ */ jsxs3("label", { style: { display: "inline-flex", alignItems: "center", gap: 6 }, children: [
+            /* @__PURE__ */ jsx3(Muted, { children: "Class" }),
+            /* @__PURE__ */ jsxs3("select", { "aria-label": "Filter runs by class", className: "g-select", value: classId, onChange: (e) => selectClass(e.target.value), children: [
               /* @__PURE__ */ jsx3("option", { value: "", children: "All classes" }),
               a.classes.map((c) => /* @__PURE__ */ jsx3("option", { value: c.id, children: c.id }, c.id))
             ] })
@@ -660,7 +1837,7 @@ function AutomataScreen({ garden }) {
             setStatus(st);
             setRunOffset(0);
           }, children: st === "" ? "All statuses" : st }, st || "all")),
-          (classId !== "" || status !== "" || inspect !== null) && /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, onClick: () => {
+          (classId !== "" || status !== "" || inspect !== null) && /* @__PURE__ */ jsx3("button", { type: "button", className: "g-btn", onClick: () => {
             setClassId("");
             setStatus("");
             setInspect(null);
@@ -681,15 +1858,15 @@ function AutomataScreen({ garden }) {
           run.runId
         )) }),
         (runOffset > 0 || a.runPage?.hasMore === true) && /* @__PURE__ */ jsxs3(FilterBar, { children: [
-          /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, disabled: runOffset === 0, onClick: () => setRunOffset(Math.max(0, runOffset - RUN_PAGE_SIZE)), children: "Previous runs" }),
+          /* @__PURE__ */ jsx3("button", { type: "button", className: "g-btn", disabled: runOffset === 0, onClick: () => setRunOffset(Math.max(0, runOffset - RUN_PAGE_SIZE)), children: "Previous runs" }),
           /* @__PURE__ */ jsxs3(Muted, { children: [
             "offset ",
             runOffset
           ] }),
-          /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, disabled: a.runPage?.hasMore !== true, onClick: () => setRunOffset(runOffset + RUN_PAGE_SIZE), children: "Next runs" })
+          /* @__PURE__ */ jsx3("button", { type: "button", className: "g-btn", disabled: a.runPage?.hasMore !== true, onClick: () => setRunOffset(runOffset + RUN_PAGE_SIZE), children: "Next runs" })
         ] })
       ] }),
-      /* @__PURE__ */ jsx3(Section, { title: inspect !== null ? `Bus events of run ${inspect}` : classId !== "" ? `Bus (${classId})` : "Bus", children: a.bus === null || !a.bus.available ? /* @__PURE__ */ jsx3(Empty, { what: "bus" }) : /* @__PURE__ */ jsxs3(Fragment2, { children: [
+      /* @__PURE__ */ jsx3(Section, { title: inspect !== null ? `Bus events of run ${inspect}` : classId !== "" ? `Bus (${classId})` : "Bus", kicker: "Immutable handoffs & evidence", children: a.bus === null || !a.bus.available ? /* @__PURE__ */ jsx3(Empty, { what: "bus" }) : /* @__PURE__ */ jsxs3(Fragment2, { children: [
         /* @__PURE__ */ jsxs3(FilterBar, { children: [
           /* @__PURE__ */ jsxs3(Chip, { active: busTab === "events", onClick: () => setBusTab("events"), children: [
             "Events (",
@@ -715,7 +1892,7 @@ function AutomataScreen({ garden }) {
             "select",
             {
               "aria-label": "Filter bus by verification status",
-              style: controlStyle,
+              className: "g-select",
               value: verificationStatus,
               onChange: (e) => {
                 setVerificationStatus(e.target.value);
@@ -727,17 +1904,16 @@ function AutomataScreen({ garden }) {
         ] }),
         busTab === "events" && (a.bus.events.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "bus events" }) : a.bus.events.map((event) => /* @__PURE__ */ jsx3(BusEventCard, { event }, event.eventId))),
         busTab === "findings" && (currentFindings.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "current findings" }) : currentFindings.map((item) => /* @__PURE__ */ jsx3(CurrentFindingCard, { item }, item.eventId))),
-        busTab === "corrections" && (corrections.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "corrections" }) : corrections.map((item, idx) => /* @__PURE__ */ jsxs3(Card, { children: [
-          /* @__PURE__ */ jsx3(Badge, { tone: "info", children: item.kind ?? "disposition" }),
-          /* @__PURE__ */ jsxs3(Muted, { children: [
-            item.targetEventId ?? "",
-            " · ",
-            whenIso(item.occurredAt)
+        busTab === "corrections" && (corrections.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "corrections" }) : corrections.map((item, idx) => /* @__PURE__ */ jsxs3(Card, { accent: "info", children: [
+          /* @__PURE__ */ jsxs3("div", { className: "g-card-header", children: [
+            /* @__PURE__ */ jsx3(Badge, { tone: "info", children: item.kind ?? "disposition" }),
+            /* @__PURE__ */ jsx3(Muted, { children: whenIso(item.occurredAt) })
           ] }),
-          item.reason !== void 0 && /* @__PURE__ */ jsx3("div", { children: item.reason })
+          item.targetEventId !== void 0 && /* @__PURE__ */ jsx3("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsx3(Mono, { children: item.targetEventId }) }),
+          item.reason !== void 0 && /* @__PURE__ */ jsx3("div", { className: "g-prose", style: { marginTop: 6 }, children: item.reason })
         ] }, item.eventId ?? `corr-${idx}`))),
         busTab === "lessons" && (lessons === void 0 || !lessons.available ? /* @__PURE__ */ jsx3(Empty, { what: "lessons" }) : /* @__PURE__ */ jsxs3(Fragment2, { children: [
-          /* @__PURE__ */ jsx3("p", { children: /* @__PURE__ */ jsxs3(Muted, { children: [
+          /* @__PURE__ */ jsx3("p", { style: { margin: "0 0 10px" }, children: /* @__PURE__ */ jsxs3(Muted, { children: [
             "Condition: ",
             lessons.condition,
             " · ",
@@ -747,12 +1923,12 @@ function AutomataScreen({ garden }) {
           lessons.groups.length === 0 ? /* @__PURE__ */ jsx3(Empty, { what: "lesson groups" }) : lessons.groups.map((group) => /* @__PURE__ */ jsx3(LessonCard, { group }, group.groupId))
         ] })),
         busTab === "events" && (busOffset > 0 || a.bus.page?.hasMore === true) && /* @__PURE__ */ jsxs3(FilterBar, { children: [
-          /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, disabled: busOffset === 0, onClick: () => setBusOffset(Math.max(0, busOffset - BUS_PAGE_SIZE)), children: "Previous events" }),
+          /* @__PURE__ */ jsx3("button", { type: "button", className: "g-btn", disabled: busOffset === 0, onClick: () => setBusOffset(Math.max(0, busOffset - BUS_PAGE_SIZE)), children: "Previous events" }),
           /* @__PURE__ */ jsxs3(Muted, { children: [
             "offset ",
             busOffset
           ] }),
-          /* @__PURE__ */ jsx3("button", { type: "button", style: controlStyle, disabled: a.bus.page?.hasMore !== true, onClick: () => setBusOffset(busOffset + BUS_PAGE_SIZE), children: "Next events" })
+          /* @__PURE__ */ jsx3("button", { type: "button", className: "g-btn", disabled: a.bus.page?.hasMore !== true, onClick: () => setBusOffset(busOffset + BUS_PAGE_SIZE), children: "Next events" })
         ] })
       ] }) })
     ] });
@@ -764,44 +1940,54 @@ import { useState as useState3 } from "react";
 import { Fragment as Fragment3, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 function TurnList({ turns }) {
   if (turns.length === 0) return /* @__PURE__ */ jsx4(Empty, { what: "turns" });
-  return /* @__PURE__ */ jsx4(Fragment3, { children: turns.map((turn, index) => /* @__PURE__ */ jsxs4(Card, { children: [
-    /* @__PURE__ */ jsxs4(Muted, { children: [
-      turn.authorName ?? turn.role,
-      " · ",
-      when(turn.timestamp)
+  return /* @__PURE__ */ jsx4(Fragment3, { children: turns.map((turn, index) => /* @__PURE__ */ jsxs4(Card, { accent: turn.role === "assistant" ? "ok" : "muted", children: [
+    /* @__PURE__ */ jsxs4("div", { className: "g-card-header", style: { marginBottom: 6 }, children: [
+      /* @__PURE__ */ jsx4("div", { className: "g-card-title", children: /* @__PURE__ */ jsx4(Badge, { tone: turn.role === "assistant" ? "ok" : "info", children: turn.authorName ?? turn.role }) }),
+      /* @__PURE__ */ jsx4(Mono, { children: when(turn.timestamp) })
     ] }),
-    /* @__PURE__ */ jsx4("div", { style: { whiteSpace: "pre-wrap" }, children: clip(turn.content) })
+    /* @__PURE__ */ jsx4("div", { className: "g-prose", children: clip(turn.content) })
   ] }, `${turn.timestamp}-${index}`)) });
 }
 function TurnDetailView({ garden, conversationKey, turnId }) {
   const detail = useLoad(garden.rest, path.sessionTurn(conversationKey, turnId), garden.scopeKey);
-  return /* @__PURE__ */ jsx4(Show, { loaded: detail, children: ({ turn }) => /* @__PURE__ */ jsx4(Facts, { rows: [
+  return /* @__PURE__ */ jsx4("div", { className: "g-detail-well", children: /* @__PURE__ */ jsx4(Show, { loaded: detail, children: ({ turn }) => /* @__PURE__ */ jsx4(Facts, { rows: [
     ["Status", /* @__PURE__ */ jsx4(Badge, { tone: statusTone(turn.record.status), children: turn.record.status })],
-    ["Prompt", [turn.record.versionPointers?.model, turn.record.versionPointers?.promptMode, turn.record.versionPointers?.promptHash].filter((v) => v !== void 0).join(" · ") || "—"],
+    ["Prompt", /* @__PURE__ */ jsx4(Mono, { children: [turn.record.versionPointers?.model, turn.record.versionPointers?.promptMode, turn.record.versionPointers?.promptHash].filter((v) => v !== void 0).join(" · ") || "—" })],
     ["Memories recalled", turn.retrievals.length === 0 ? "none" : turn.retrievals.map((r) => `${r.count}${r.retrievalSource === void 0 ? "" : ` (${r.retrievalSource})`}`).join(", ")],
     ["Memories written", String(turn.record.extractedMemoryIds.length)],
     ["Tools", turn.record.toolCalls.length === 0 ? "none" : turn.record.toolCalls.map((t) => `${t.toolName}${t.outcome === void 0 ? "" : ` (${t.outcome})`}`).join(", ")]
-  ] }) });
+  ] }) }) });
 }
 function Conversation({ garden, conversationKey }) {
   const messages = useLoad(garden.rest, path.sessionMessages(conversationKey), garden.scopeKey);
   const [turnId, setTurnId] = useState3(null);
-  return /* @__PURE__ */ jsx4(Show, { loaded: messages, children: (m) => /* @__PURE__ */ jsxs4(Fragment3, { children: [
-    /* @__PURE__ */ jsx4(Section, { title: "Turns", children: m.turns.length === 0 ? /* @__PURE__ */ jsx4(Empty, { what: "recorded turns" }) : m.turns.map(({ record }) => /* @__PURE__ */ jsxs4(Card, { label: `turn ${record.turnId}`, children: [
-      /* @__PURE__ */ jsx4("button", { type: "button", style: controlStyle, onClick: () => setTurnId(turnId === record.turnId ? null : record.turnId), children: when(record.startedAt) }),
-      " ",
-      /* @__PURE__ */ jsx4(Badge, { tone: statusTone(record.status), children: record.status }),
-      /* @__PURE__ */ jsx4("div", { style: { whiteSpace: "pre-wrap", marginTop: 4 }, children: clip(record.userMessage?.content ?? "", 160) }),
-      turnId === record.turnId && /* @__PURE__ */ jsx4(TurnDetailView, { garden, conversationKey, turnId: record.turnId })
-    ] }, record.turnId)) }),
-    /* @__PURE__ */ jsx4(Section, { title: "Messages", children: /* @__PURE__ */ jsx4(TurnList, { turns: m.messages }) })
-  ] }) });
+  return /* @__PURE__ */ jsx4("div", { style: { marginTop: 12 }, children: /* @__PURE__ */ jsx4(Show, { loaded: messages, children: (m) => /* @__PURE__ */ jsxs4(Fragment3, { children: [
+    /* @__PURE__ */ jsx4(Section, { title: "Turns", kicker: "Recorded provenance", children: m.turns.length === 0 ? /* @__PURE__ */ jsx4(Empty, { what: "recorded turns" }) : m.turns.map(({ record }) => {
+      const open = turnId === record.turnId;
+      return /* @__PURE__ */ jsxs4(Card, { label: `turn ${record.turnId}`, accent: statusTone(record.status), selected: open, children: [
+        /* @__PURE__ */ jsxs4("div", { className: "g-card-header", children: [
+          /* @__PURE__ */ jsxs4("div", { className: "g-card-title", children: [
+            /* @__PURE__ */ jsx4("button", { type: "button", className: "g-btn", onClick: () => setTurnId(open ? null : record.turnId), children: when(record.startedAt) }),
+            /* @__PURE__ */ jsx4(Badge, { tone: statusTone(record.status), children: record.status })
+          ] }),
+          /* @__PURE__ */ jsx4(Mono, { children: record.turnId })
+        ] }),
+        /* @__PURE__ */ jsx4("div", { className: "g-prose", style: { marginTop: 8 }, children: clip(record.userMessage?.content ?? "", 160) }),
+        open && /* @__PURE__ */ jsx4(TurnDetailView, { garden, conversationKey, turnId: record.turnId })
+      ] }, record.turnId);
+    }) }),
+    /* @__PURE__ */ jsx4(Section, { title: "Messages", kicker: "Transcript", children: /* @__PURE__ */ jsx4(TurnList, { turns: m.messages }) })
+  ] }) }) });
 }
 
 // integrations/hermes/desktop/src/inner-life-screen.tsx
 import { useState as useState4 } from "react";
 import { Fragment as Fragment4, jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 var pad = (n) => n.toFixed(2);
+function pct(value) {
+  const clamped = Math.max(0, Math.min(1, (value + 1) / 2));
+  return `${Math.round(clamped * 100)}%`;
+}
 function asRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value : null;
 }
@@ -858,17 +2044,36 @@ function fallbackBlindReviewerConfig(scheduler) {
 }
 function EmotionFacts({ emotion }) {
   if (emotion === null) return /* @__PURE__ */ jsx5(Empty, { what: "emotion state" });
-  return /* @__PURE__ */ jsx5(Facts, { rows: [
-    ["Now", `valence ${pad(emotion.vad.valence)}, arousal ${pad(emotion.vad.arousal)}, dominance ${pad(emotion.vad.dominance)}`],
-    ["Mood", `valence ${pad(emotion.mood.valence)}, arousal ${pad(emotion.mood.arousal)}, dominance ${pad(emotion.mood.dominance)}`],
-    ["Feeling", Object.entries(emotion.discrete).map(([name, value]) => `${name} ${pad(value)}`).join(", ") || "—"],
-    ["Confidence", pad(emotion.confidence)]
+  return /* @__PURE__ */ jsxs5(Fragment4, { children: [
+    /* @__PURE__ */ jsxs5("div", { style: { marginBottom: 10 }, children: [
+      /* @__PURE__ */ jsxs5("div", { className: "g-meter-row", children: [
+        /* @__PURE__ */ jsx5(Muted, { children: "Valence" }),
+        /* @__PURE__ */ jsx5("div", { className: "g-meter-track", children: /* @__PURE__ */ jsx5("div", { className: "g-meter-fill g-meter-fill--moss", style: { width: pct(emotion.vad.valence) } }) }),
+        /* @__PURE__ */ jsx5(Mono, { children: pad(emotion.vad.valence) })
+      ] }),
+      /* @__PURE__ */ jsxs5("div", { className: "g-meter-row", children: [
+        /* @__PURE__ */ jsx5(Muted, { children: "Arousal" }),
+        /* @__PURE__ */ jsx5("div", { className: "g-meter-track", children: /* @__PURE__ */ jsx5("div", { className: "g-meter-fill g-meter-fill--petal", style: { width: pct(emotion.vad.arousal) } }) }),
+        /* @__PURE__ */ jsx5(Mono, { children: pad(emotion.vad.arousal) })
+      ] }),
+      /* @__PURE__ */ jsxs5("div", { className: "g-meter-row", children: [
+        /* @__PURE__ */ jsx5(Muted, { children: "Dominance" }),
+        /* @__PURE__ */ jsx5("div", { className: "g-meter-track", children: /* @__PURE__ */ jsx5("div", { className: "g-meter-fill", style: { width: pct(emotion.vad.dominance) } }) }),
+        /* @__PURE__ */ jsx5(Mono, { children: pad(emotion.vad.dominance) })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx5(Facts, { rows: [
+      ["Now", `valence ${pad(emotion.vad.valence)}, arousal ${pad(emotion.vad.arousal)}, dominance ${pad(emotion.vad.dominance)}`],
+      ["Mood", `valence ${pad(emotion.mood.valence)}, arousal ${pad(emotion.mood.arousal)}, dominance ${pad(emotion.mood.dominance)}`],
+      ["Feeling", Object.entries(emotion.discrete).map(([name, value]) => `${name} ${pad(value)}`).join(", ") || "—"],
+      ["Confidence", pad(emotion.confidence)]
+    ] })
   ] });
 }
 function FocusList({ focus }) {
   if (focus.length === 0) return /* @__PURE__ */ jsx5(Empty, { what: "focus sessions" });
-  return /* @__PURE__ */ jsx5("ul", { children: focus.map((f) => /* @__PURE__ */ jsxs5("li", { children: [
-    f.scope,
+  return /* @__PURE__ */ jsx5("ul", { className: "g-list", children: focus.map((f) => /* @__PURE__ */ jsxs5("li", { children: [
+    /* @__PURE__ */ jsx5("strong", { children: f.scope }),
     " ",
     /* @__PURE__ */ jsxs5(Muted, { children: [
       "· since ",
@@ -879,48 +2084,48 @@ function FocusList({ focus }) {
 function ConcernRow({ garden, concern, onChanged }) {
   const write = useWrite(garden.rest);
   const [status, setStatus] = useState4(concern.status);
-  return /* @__PURE__ */ jsxs5(Card, { label: `concern ${concern.id}`, children: [
-    /* @__PURE__ */ jsx5("div", { children: concern.text }),
-    /* @__PURE__ */ jsxs5(Muted, { children: [
-      concern.priority,
-      " · ",
-      concern.status,
-      " · ",
-      concern.createdAt
+  const accent = concern.status === "resolved" ? "ok" : concern.priority === "high" ? "danger" : "warn";
+  return /* @__PURE__ */ jsxs5(Card, { label: `concern ${concern.id}`, accent, children: [
+    /* @__PURE__ */ jsx5("div", { className: "g-prose", children: concern.text }),
+    /* @__PURE__ */ jsxs5("div", { style: { marginTop: 8 }, children: [
+      /* @__PURE__ */ jsx5(Badge, { tone: concern.priority === "high" ? "danger" : "warn", children: concern.priority }),
+      /* @__PURE__ */ jsx5(Badge, { tone: statusTone(concern.status), children: concern.status }),
+      /* @__PURE__ */ jsx5(Muted, { children: concern.createdAt })
     ] }),
     /* @__PURE__ */ jsx5(Failure, { error: write.error }),
-    /* @__PURE__ */ jsxs5("div", { style: { marginTop: 4 }, children: [
-      /* @__PURE__ */ jsx5("button", { type: "button", style: controlStyle, disabled: write.busy || concern.status === "resolved", onClick: () => write.run(path.resolveConcern(concern.id), { method: "POST", body: {} }, onChanged), children: "Resolve" }),
-      " ",
-      /* @__PURE__ */ jsx5("select", { "aria-label": `status of ${concern.id}`, style: controlStyle, value: status, onChange: (e) => setStatus(e.target.value), children: CONCERN_STATUSES.map((s) => /* @__PURE__ */ jsx5("option", { value: s, children: s }, s)) }),
-      " ",
-      /* @__PURE__ */ jsx5("button", { type: "button", style: controlStyle, disabled: write.busy || status === concern.status, onClick: () => write.run(path.transitionConcern(concern.id), { method: "POST", body: { status } }, onChanged), children: "Move" })
+    /* @__PURE__ */ jsxs5("div", { className: "g-card-actions", children: [
+      /* @__PURE__ */ jsx5("button", { type: "button", className: "g-btn g-btn--positive", disabled: write.busy || concern.status === "resolved", onClick: () => write.run(path.resolveConcern(concern.id), { method: "POST", body: {} }, onChanged), children: "Resolve" }),
+      /* @__PURE__ */ jsx5("select", { "aria-label": `status of ${concern.id}`, className: "g-select", value: status, onChange: (e) => setStatus(e.target.value), children: CONCERN_STATUSES.map((s) => /* @__PURE__ */ jsx5("option", { value: s, children: s }, s)) }),
+      /* @__PURE__ */ jsx5("button", { type: "button", className: "g-btn", disabled: write.busy || status === concern.status, onClick: () => write.run(path.transitionConcern(concern.id), { method: "POST", body: { status } }, onChanged), children: "Move" })
     ] })
   ] });
 }
 function TaskRow({ task }) {
   const cadenceText = task.intervalMs !== void 0 && task.intervalMs > 0 ? `every ${Math.round(task.intervalMs / 6e4)} min` : task.runAt !== void 0 ? `run at ${when(task.runAt)}` : task.type ?? "";
-  return /* @__PURE__ */ jsxs5(Card, { label: `task ${task.id}`, children: [
-    /* @__PURE__ */ jsxs5("div", { children: [
-      /* @__PURE__ */ jsx5("strong", { children: task.name }),
-      " ",
-      /* @__PURE__ */ jsx5(Badge, { tone: statusTone(task.state), children: task.state }),
-      task.lastOutcome !== void 0 && /* @__PURE__ */ jsx5(Badge, { tone: statusTone(task.lastOutcome), children: task.lastOutcome }),
-      /* @__PURE__ */ jsx5(Muted, { children: task.id })
+  const hasError = task.lastError !== void 0 && task.lastError !== "";
+  const accent = hasError || task.lastOutcome === "failed" ? "danger" : statusTone(task.state);
+  return /* @__PURE__ */ jsxs5(Card, { label: `task ${task.id}`, accent, children: [
+    /* @__PURE__ */ jsxs5("div", { className: "g-card-header", children: [
+      /* @__PURE__ */ jsxs5("div", { className: "g-card-title", children: [
+        /* @__PURE__ */ jsx5("strong", { children: task.name }),
+        /* @__PURE__ */ jsx5(Badge, { tone: statusTone(task.state), children: task.state }),
+        task.lastOutcome !== void 0 && /* @__PURE__ */ jsx5(Badge, { tone: statusTone(task.lastOutcome), children: task.lastOutcome })
+      ] }),
+      /* @__PURE__ */ jsx5(Mono, { children: task.id })
     ] }),
-    /* @__PURE__ */ jsx5("div", { style: { marginTop: 2 }, children: /* @__PURE__ */ jsxs5(Muted, { children: [
+    /* @__PURE__ */ jsx5("div", { style: { marginTop: 6 }, children: /* @__PURE__ */ jsxs5(Muted, { children: [
       cadenceText === "" ? "" : `${cadenceText} · `,
       "last run ",
       when(task.lastRunAt),
       task.lastFinishedAt === void 0 ? "" : ` · finished ${when(task.lastFinishedAt)} (${duration(task.lastRunAt, task.lastFinishedAt)})`
     ] }) }),
-    task.lastError !== void 0 && task.lastError !== "" && /* @__PURE__ */ jsxs5("div", { style: { marginTop: 4 }, children: [
+    hasError && /* @__PURE__ */ jsxs5("div", { style: { marginTop: 8 }, children: [
       /* @__PURE__ */ jsx5(Badge, { tone: "danger", children: "error" }),
       /* @__PURE__ */ jsx5("span", { children: task.lastError }),
       " ",
       /* @__PURE__ */ jsx5(Muted, { children: when(task.lastErrorAt) })
     ] }),
-    task.lastDeniedReason !== void 0 && task.lastDeniedReason !== "" && /* @__PURE__ */ jsxs5("div", { style: { marginTop: 4 }, children: [
+    task.lastDeniedReason !== void 0 && task.lastDeniedReason !== "" && /* @__PURE__ */ jsxs5("div", { style: { marginTop: 6 }, children: [
       /* @__PURE__ */ jsx5(Badge, { tone: "warn", children: "denied" }),
       /* @__PURE__ */ jsx5("span", { children: task.lastDeniedReason })
     ] })
@@ -928,6 +2133,7 @@ function TaskRow({ task }) {
 }
 function AutomatonRunSummarySection({
   title,
+  kicker,
   automatonClass,
   garden
 }) {
@@ -936,50 +2142,63 @@ function AutomatonRunSummarySection({
     path.automata({ classId: automatonClass, limit: 10, busLimit: 5, busClassId: automatonClass }),
     garden.scopeKey
   );
-  if (runs.error !== null) return /* @__PURE__ */ jsx5(Section, { title, children: /* @__PURE__ */ jsxs5(Muted, { children: [
+  if (runs.error !== null) return /* @__PURE__ */ jsx5(Section, { title, kicker, children: /* @__PURE__ */ jsxs5(Muted, { children: [
     "Not available from backend (",
     runs.error,
     ")."
   ] }) });
-  if (runs.data === null) return /* @__PURE__ */ jsx5(Section, { title, children: /* @__PURE__ */ jsx5(Muted, { children: "Loading…" }) });
+  if (runs.data === null) {
+    return /* @__PURE__ */ jsx5(Section, { title, kicker, children: /* @__PURE__ */ jsxs5("div", { className: "g-loading", children: [
+      /* @__PURE__ */ jsx5("span", { className: "g-loading-dot", "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx5("span", { children: "Loading…" })
+    ] }) });
+  }
   const cov = runs.data.coverage?.classes.find((c) => c.automatonClass === automatonClass);
   const failures = cov?.failureReasons === void 0 ? "" : Object.entries(cov.failureReasons).map(([k, v]) => `${k}: ${v}`).join(", ");
-  return /* @__PURE__ */ jsxs5(Section, { title, children: [
-    cov !== void 0 && /* @__PURE__ */ jsxs5("p", { children: [
-      /* @__PURE__ */ jsx5(Badge, { tone: statusTone(cov.health), children: cov.health }),
-      /* @__PURE__ */ jsxs5(Muted, { children: [
-        "window: ",
-        cov.runs.total,
-        " total, ",
-        cov.runs.completed ?? 0,
-        " completed, ",
-        cov.runs.failed,
-        " failed, ",
-        cov.runs.active,
-        " active",
-        failures === "" ? "" : ` · failures: ${failures}`
-      ] })
-    ] }),
-    runs.data.runs.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: `${automatonClass} runs` }) : runs.data.runs.map((run) => /* @__PURE__ */ jsxs5(Card, { label: `audit run ${run.runId}`, children: [
-      /* @__PURE__ */ jsxs5("div", { children: [
-        /* @__PURE__ */ jsx5("strong", { children: run.taskLabel ?? run.automatonClass }),
-        " ",
-        /* @__PURE__ */ jsx5(Badge, { tone: statusTone(run.status), children: run.status }),
-        run.outcome !== void 0 && /* @__PURE__ */ jsx5(Badge, { tone: "info", children: run.outcome }),
-        /* @__PURE__ */ jsxs5(Muted, { children: [
-          when(run.startedAtMs ?? run.createdAtMs),
-          " (",
-          duration(run.startedAtMs ?? run.createdAtMs, run.finishedAtMs),
-          ")"
-        ] })
-      ] }),
-      run.statusReason !== void 0 && /* @__PURE__ */ jsxs5(Muted, { children: [
-        "reason: ",
-        run.statusReason
-      ] })
-    ] }, run.runId)),
-    /* @__PURE__ */ jsx5("p", { children: /* @__PURE__ */ jsx5("button", { type: "button", style: controlStyle, onClick: () => garden.navigate("/garden-automata"), children: "Open full Automata audit" }) })
-  ] });
+  return /* @__PURE__ */ jsxs5(
+    Section,
+    {
+      title,
+      kicker,
+      right: /* @__PURE__ */ jsx5("button", { type: "button", className: "g-btn", onClick: () => garden.navigate("/garden-automata"), children: "Open full Automata audit" }),
+      children: [
+        cov !== void 0 && /* @__PURE__ */ jsx5(Card, { accent: statusTone(cov.health), children: /* @__PURE__ */ jsxs5("div", { className: "g-card-title", children: [
+          /* @__PURE__ */ jsx5(Badge, { tone: statusTone(cov.health), children: cov.health }),
+          /* @__PURE__ */ jsxs5(Muted, { children: [
+            "window: ",
+            cov.runs.total,
+            " total, ",
+            cov.runs.completed ?? 0,
+            " completed, ",
+            cov.runs.failed,
+            " failed, ",
+            cov.runs.active,
+            " active",
+            failures === "" ? "" : ` · failures: ${failures}`
+          ] })
+        ] }) }),
+        runs.data.runs.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: `${automatonClass} runs` }) : runs.data.runs.map((run) => /* @__PURE__ */ jsxs5(Card, { label: `audit run ${run.runId}`, accent: statusTone(run.status), children: [
+          /* @__PURE__ */ jsxs5("div", { className: "g-card-header", children: [
+            /* @__PURE__ */ jsxs5("div", { className: "g-card-title", children: [
+              /* @__PURE__ */ jsx5("strong", { children: run.taskLabel ?? run.automatonClass }),
+              /* @__PURE__ */ jsx5(Badge, { tone: statusTone(run.status), children: run.status }),
+              run.outcome !== void 0 && /* @__PURE__ */ jsx5(Badge, { tone: "info", children: run.outcome })
+            ] }),
+            /* @__PURE__ */ jsxs5(Muted, { children: [
+              when(run.startedAtMs ?? run.createdAtMs),
+              " (",
+              duration(run.startedAtMs ?? run.createdAtMs, run.finishedAtMs),
+              ")"
+            ] })
+          ] }),
+          run.statusReason !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs5(Muted, { children: [
+            "reason: ",
+            /* @__PURE__ */ jsx5(Mono, { children: run.statusReason })
+          ] }) })
+        ] }, run.runId))
+      ]
+    }
+  );
 }
 function FreeTimeSessions({ garden }) {
   const sessions = useLoad(garden.rest, path.sessions, garden.scopeKey);
@@ -989,19 +2208,28 @@ function FreeTimeSessions({ garden }) {
     sessions.error,
     ")."
   ] });
-  if (sessions.data === null) return /* @__PURE__ */ jsx5(Muted, { children: "Loading…" });
+  if (sessions.data === null) {
+    return /* @__PURE__ */ jsxs5("div", { className: "g-loading", children: [
+      /* @__PURE__ */ jsx5("span", { className: "g-loading-dot", "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx5("span", { children: "Loading…" })
+    ] });
+  }
   const ftSessions = sessions.data.channels.filter((row) => row.channelId.includes("free-time") || row.channelId.includes("reflection")).slice().sort((a, b) => b.lastActivityAt - a.lastActivityAt);
   if (ftSessions.length === 0) return /* @__PURE__ */ jsx5(Empty, { what: "free-time or reflection sessions" });
-  return /* @__PURE__ */ jsx5(Fragment4, { children: ftSessions.map((row) => /* @__PURE__ */ jsxs5(Card, { label: `free-time session ${row.channelId}`, children: [
-    /* @__PURE__ */ jsx5("button", { type: "button", style: controlStyle, onClick: () => setOpenKey(openKey === row.channelId ? null : row.channelId), children: row.channelId }),
-    " ",
-    /* @__PURE__ */ jsxs5(Muted, { children: [
-      row.messageCount,
-      " messages · last activity ",
-      when(row.lastActivityAt)
-    ] }),
-    openKey === row.channelId && /* @__PURE__ */ jsx5(Conversation, { garden, conversationKey: row.channelId })
-  ] }, row.sessionId)) });
+  return /* @__PURE__ */ jsx5(Fragment4, { children: ftSessions.map((row) => {
+    const isOpen = openKey === row.channelId;
+    return /* @__PURE__ */ jsxs5(Card, { label: `free-time session ${row.channelId}`, accent: "info", selected: isOpen, interactive: true, children: [
+      /* @__PURE__ */ jsxs5("div", { className: "g-card-header", children: [
+        /* @__PURE__ */ jsx5("button", { type: "button", className: isOpen ? "g-btn g-btn--primary" : "g-btn", onClick: () => setOpenKey(isOpen ? null : row.channelId), children: row.channelId }),
+        /* @__PURE__ */ jsxs5(Muted, { children: [
+          row.messageCount,
+          " messages · last activity ",
+          when(row.lastActivityAt)
+        ] })
+      ] }),
+      isOpen && /* @__PURE__ */ jsx5(Conversation, { garden, conversationKey: row.channelId })
+    ] }, row.sessionId);
+  }) });
 }
 function InnerLifeScreen({ garden }) {
   const [tab, setTab] = useState4("all");
@@ -1054,150 +2282,162 @@ function InnerLifeScreen({ garden }) {
       ] });
     } }),
     showFreeTime && /* @__PURE__ */ jsxs5(Fragment4, { children: [
-      /* @__PURE__ */ jsx5(Section, { title: "Free time configuration & rest silences", children: /* @__PURE__ */ jsx5(Show, { loaded: inner, children: (i) => /* @__PURE__ */ jsxs5(Fragment4, { children: [
-        ftConfig === null ? /* @__PURE__ */ jsx5(Empty, { what: "free-time settings" }) : /* @__PURE__ */ jsx5(Facts, { rows: [
-          ["Enabled", /* @__PURE__ */ jsx5(Badge, { tone: ftConfig.enabled ? "ok" : "muted", children: ftConfig.enabled ? "enabled" : "disabled" })],
-          ["Execution lane", /* @__PURE__ */ jsx5(Badge, { tone: statusTone(i.executionMode?.freeTime ?? "in-core"), children: i.executionMode?.freeTime ?? "in-core" })],
-          ["Chooser", /* @__PURE__ */ jsx5(Badge, { tone: ftConfig.chooserEnabled ? "ok" : "muted", children: ftConfig.chooserEnabled ? "enabled" : "disabled" })],
-          ["Quiet hours lane", `${ftConfig.quietHours.enabled ? "on" : "off"} · check every ${intervalLabel(ftConfig.quietHours.checkIntervalMs)}`],
-          ["Idle lane", `${ftConfig.idle.enabled ? "on" : "off"} · min idle ${ftConfig.idle.minIdleMinutes} min · check every ${intervalLabel(ftConfig.idle.checkIntervalMs)}`],
-          ["Pacing & budget", `min ${ftConfig.minBlockIntervalMinutes} min between blocks · max ${ftConfig.maxBlocksPerDay}/day · max ${ftConfig.maxTurns} turns/block`]
-        ] }),
-        /* @__PURE__ */ jsx5("div", { style: { marginTop: 8 }, children: i.freeTime === void 0 ? /* @__PURE__ */ jsx5(Muted, { children: "Rest-silence state and pending scheduled prompts require the updated Lite Garden backend." }) : !i.freeTime.restSilences.available ? /* @__PURE__ */ jsx5(Failure, { error: `Rest-silence store unavailable: ${i.freeTime.restSilences.error}` }) : /* @__PURE__ */ jsx5(Facts, { rows: [
-          ["Quiet-hours rest silence", i.freeTime.restSilences.quietHours.silencedUntilMs === null ? "none" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
-            /* @__PURE__ */ jsx5(Badge, { tone: i.freeTime.restSilences.quietHours.active ? "warn" : "muted", children: i.freeTime.restSilences.quietHours.active ? "active" : "expired" }),
-            " until ",
-            when(i.freeTime.restSilences.quietHours.silencedUntilMs)
-          ] })],
-          ["Idle rest silence", i.freeTime.restSilences.idle.silencedUntilMs === null ? "none" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
-            /* @__PURE__ */ jsx5(Badge, { tone: i.freeTime.restSilences.idle.active ? "warn" : "muted", children: i.freeTime.restSilences.idle.active ? "active" : "expired" }),
-            " until ",
-            when(i.freeTime.restSilences.idle.silencedUntilMs)
-          ] })]
-        ] }) }),
-        i.freeTime !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 8 }, children: !i.freeTime.scheduledPrompts.available ? /* @__PURE__ */ jsx5(Failure, { error: `Scheduled prompts unavailable: ${i.freeTime.scheduledPrompts.error ?? "error"}` }) : i.freeTime.scheduledPrompts.pending.length > 0 && /* @__PURE__ */ jsxs5(Fragment4, { children: [
-          /* @__PURE__ */ jsxs5("strong", { children: [
-            "Pending scheduled prompts (",
-            i.freeTime.scheduledPrompts.pending.length,
-            ")"
+      /* @__PURE__ */ jsx5(Section, { title: "Free time configuration & rest silences", kicker: "Autonomous wandering", children: /* @__PURE__ */ jsx5(Show, { loaded: inner, children: (i) => {
+        const rest = i.freeTime?.restSilences;
+        const anySilenceActive = rest?.available === true && (rest.quietHours.active || rest.idle.active);
+        return /* @__PURE__ */ jsxs5(Fragment4, { children: [
+          ftConfig === null ? /* @__PURE__ */ jsx5(Empty, { what: "free-time settings" }) : /* @__PURE__ */ jsxs5(Card, { accent: !ftConfig.enabled ? "muted" : anySilenceActive ? "warn" : "ok", children: [
+            /* @__PURE__ */ jsx5(Facts, { rows: [
+              ["Enabled", /* @__PURE__ */ jsx5(Badge, { tone: ftConfig.enabled ? "ok" : "muted", children: ftConfig.enabled ? "enabled" : "disabled" })],
+              ["Execution lane", /* @__PURE__ */ jsx5(Badge, { tone: statusTone(i.executionMode?.freeTime ?? "in-core"), children: i.executionMode?.freeTime ?? "in-core" })],
+              ["Chooser", /* @__PURE__ */ jsx5(Badge, { tone: ftConfig.chooserEnabled ? "ok" : "muted", children: ftConfig.chooserEnabled ? "enabled" : "disabled" })],
+              ["Quiet hours lane", `${ftConfig.quietHours.enabled ? "on" : "off"} · check every ${intervalLabel(ftConfig.quietHours.checkIntervalMs)}`],
+              ["Idle lane", `${ftConfig.idle.enabled ? "on" : "off"} · min idle ${ftConfig.idle.minIdleMinutes} min · check every ${intervalLabel(ftConfig.idle.checkIntervalMs)}`],
+              ["Pacing & budget", `min ${ftConfig.minBlockIntervalMinutes} min between blocks · max ${ftConfig.maxBlocksPerDay}/day · max ${ftConfig.maxTurns} turns/block`]
+            ] }),
+            /* @__PURE__ */ jsx5("div", { className: "g-detail-well", children: i.freeTime === void 0 ? /* @__PURE__ */ jsx5(Muted, { children: "Rest-silence state and pending scheduled prompts require the updated Lite Garden backend." }) : !i.freeTime.restSilences.available ? /* @__PURE__ */ jsx5(Failure, { error: `Rest-silence store unavailable: ${i.freeTime.restSilences.error}` }) : /* @__PURE__ */ jsx5(Facts, { rows: [
+              ["Quiet-hours rest silence", i.freeTime.restSilences.quietHours.silencedUntilMs === null ? "none" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
+                /* @__PURE__ */ jsx5(Badge, { tone: i.freeTime.restSilences.quietHours.active ? "warn" : "muted", children: i.freeTime.restSilences.quietHours.active ? "active" : "expired" }),
+                " until ",
+                when(i.freeTime.restSilences.quietHours.silencedUntilMs)
+              ] })],
+              ["Idle rest silence", i.freeTime.restSilences.idle.silencedUntilMs === null ? "none" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
+                /* @__PURE__ */ jsx5(Badge, { tone: i.freeTime.restSilences.idle.active ? "warn" : "muted", children: i.freeTime.restSilences.idle.active ? "active" : "expired" }),
+                " until ",
+                when(i.freeTime.restSilences.idle.silencedUntilMs)
+              ] })]
+            ] }) })
           ] }),
-          i.freeTime.scheduledPrompts.pending.map((p) => /* @__PURE__ */ jsxs5(Card, { label: `scheduled prompt ${p.id}`, children: [
-            /* @__PURE__ */ jsx5("strong", { children: p.name }),
-            " ",
-            /* @__PURE__ */ jsx5(Badge, { tone: "info", children: p.status }),
-            " ",
-            /* @__PURE__ */ jsxs5(Muted, { children: [
-              "run at ",
-              whenIso(p.runAt),
-              " · ",
-              p.source,
-              " · ",
-              p.channelId
-            ] })
-          ] }, p.id))
-        ] }) })
-      ] }) }) }),
-      freeTimeTasks.length > 0 && /* @__PURE__ */ jsx5(Section, { title: "Free-time scheduler tasks", children: freeTimeTasks.map((task) => /* @__PURE__ */ jsx5(TaskRow, { task }, task.id)) }),
-      /* @__PURE__ */ jsx5(AutomatonRunSummarySection, { title: "Recent free-time runs (scheduler.free_time)", automatonClass: "scheduler.free_time", garden }),
-      /* @__PURE__ */ jsx5(Section, { title: "Free-time & reflection sessions", children: /* @__PURE__ */ jsx5(FreeTimeSessions, { garden }) })
+          i.freeTime !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 10 }, children: !i.freeTime.scheduledPrompts.available ? /* @__PURE__ */ jsx5(Failure, { error: `Scheduled prompts unavailable: ${i.freeTime.scheduledPrompts.error ?? "error"}` }) : i.freeTime.scheduledPrompts.pending.length > 0 && /* @__PURE__ */ jsxs5(Fragment4, { children: [
+            /* @__PURE__ */ jsxs5("div", { className: "g-kicker", style: { marginBottom: 6 }, children: [
+              "Pending scheduled prompts (",
+              i.freeTime.scheduledPrompts.pending.length,
+              ")"
+            ] }),
+            i.freeTime.scheduledPrompts.pending.map((p) => /* @__PURE__ */ jsx5(Card, { label: `scheduled prompt ${p.id}`, accent: "info", children: /* @__PURE__ */ jsxs5("div", { className: "g-card-header", children: [
+              /* @__PURE__ */ jsxs5("div", { className: "g-card-title", children: [
+                /* @__PURE__ */ jsx5("strong", { children: p.name }),
+                /* @__PURE__ */ jsx5(Badge, { tone: "info", children: p.status })
+              ] }),
+              /* @__PURE__ */ jsxs5(Muted, { children: [
+                "run at ",
+                whenIso(p.runAt),
+                " · ",
+                p.source,
+                " · ",
+                /* @__PURE__ */ jsx5(Mono, { children: p.channelId })
+              ] })
+            ] }) }, p.id))
+          ] }) })
+        ] });
+      } }) }),
+      freeTimeTasks.length > 0 && /* @__PURE__ */ jsx5(Section, { title: "Free-time scheduler tasks", kicker: "Scheduler lanes", children: freeTimeTasks.map((task) => /* @__PURE__ */ jsx5(TaskRow, { task }, task.id)) }),
+      /* @__PURE__ */ jsx5(AutomatonRunSummarySection, { title: "Recent free-time runs (scheduler.free_time)", kicker: "Automata ledger", automatonClass: "scheduler.free_time", garden }),
+      /* @__PURE__ */ jsx5(Section, { title: "Free-time & reflection sessions", kicker: "Session transcripts", children: /* @__PURE__ */ jsx5(FreeTimeSessions, { garden }) })
     ] }),
     showIntrospection && /* @__PURE__ */ jsxs5(Fragment4, { children: [
-      /* @__PURE__ */ jsx5(Section, { title: "Introspection consent & audit", children: /* @__PURE__ */ jsx5(Show, { loaded: inner, children: (i) => /* @__PURE__ */ jsxs5(Fragment4, { children: [
-        /* @__PURE__ */ jsx5(Facts, { rows: [
-          ["Introspection", `${i.introspectionConsent.enabled ? "on" : "off"} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? "enabled" : "disabled")})`],
-          ...i.introspectionConsent.revision === void 0 ? [] : [["Consent revision", `rev ${i.introspectionConsent.revision} · ${whenIso(i.introspectionConsent.createdAt)}`]],
-          ...i.introspectionConsent.reason === void 0 ? [] : [["Consent reason", i.introspectionConsent.reason]],
-          ["Allowed public spaces", (i.introspectionConsent.allowedPublicChannelIds ?? []).join(", ") || "none"],
-          ["Audit lane", auditConfig === null ? "—" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
-            /* @__PURE__ */ jsx5(Badge, { tone: auditConfig.enabled ? "ok" : "warn", children: auditConfig.enabled ? "enabled" : "disabled" }),
-            "every ",
-            intervalLabel(auditConfig.intervalMs),
-            " · min confidence ",
-            pad(auditConfig.minConfidence),
-            " · max ",
-            auditConfig.maxCandidatesPerRun,
-            " candidates/run"
-          ] })],
-          ["Blind reviewer", reviewerConfig === null ? "—" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
-            /* @__PURE__ */ jsx5(Badge, { tone: reviewerConfig.enabled ? "ok" : "muted", children: reviewerConfig.enabled ? "enabled" : "disabled" }),
-            "configured ",
-            intervalLabel(reviewerConfig.intervalMs),
-            " (effective ",
-            intervalLabel(reviewerConfig.effectiveIntervalMs),
-            ") · alert ≥ ",
-            pad(reviewerConfig.alertMinConfidence)
-          ] })]
+      /* @__PURE__ */ jsx5(Section, { title: "Introspection consent & audit", kicker: "Self-examination", children: /* @__PURE__ */ jsx5(Show, { loaded: inner, children: (i) => /* @__PURE__ */ jsxs5(Fragment4, { children: [
+        /* @__PURE__ */ jsxs5(Card, { accent: i.introspectionConsent.enabled ? "info" : "muted", children: [
+          /* @__PURE__ */ jsx5(Facts, { rows: [
+            ["Introspection", `${i.introspectionConsent.enabled ? "on" : "off"} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? "enabled" : "disabled")})`],
+            ...i.introspectionConsent.revision === void 0 ? [] : [["Consent revision", `rev ${i.introspectionConsent.revision} · ${whenIso(i.introspectionConsent.createdAt)}`]],
+            ...i.introspectionConsent.reason === void 0 ? [] : [["Consent reason", i.introspectionConsent.reason]],
+            ["Allowed public spaces", (i.introspectionConsent.allowedPublicChannelIds ?? []).join(", ") || "none"],
+            ["Audit lane", auditConfig === null ? "—" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
+              /* @__PURE__ */ jsx5(Badge, { tone: auditConfig.enabled ? "ok" : "warn", children: auditConfig.enabled ? "enabled" : "disabled" }),
+              "every ",
+              intervalLabel(auditConfig.intervalMs),
+              " · min confidence ",
+              pad(auditConfig.minConfidence),
+              " · max ",
+              auditConfig.maxCandidatesPerRun,
+              " candidates/run"
+            ] })],
+            ["Blind reviewer", reviewerConfig === null ? "—" : /* @__PURE__ */ jsxs5(Fragment4, { children: [
+              /* @__PURE__ */ jsx5(Badge, { tone: reviewerConfig.enabled ? "ok" : "muted", children: reviewerConfig.enabled ? "enabled" : "disabled" }),
+              "configured ",
+              intervalLabel(reviewerConfig.intervalMs),
+              " (effective ",
+              intervalLabel(reviewerConfig.effectiveIntervalMs),
+              ") · alert ≥ ",
+              pad(reviewerConfig.alertMinConfidence)
+            ] })]
+          ] }),
+          /* @__PURE__ */ jsx5("p", { style: { margin: "10px 0 0" }, children: /* @__PURE__ */ jsx5(Muted, { children: "Introspection consent is read-only here: only the companion may change its own consent." }) })
         ] }),
-        /* @__PURE__ */ jsx5("p", { children: /* @__PURE__ */ jsx5(Muted, { children: "Introspection consent is read-only here: only the companion may change its own consent." }) }),
-        i.introspection !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 8 }, children: !i.introspection.landmarks.available ? /* @__PURE__ */ jsx5(Failure, { error: `Introspection landmarks unavailable: ${i.introspection.landmarks.error ?? "error"}` }) : i.introspection.landmarks.items.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "introspection landmarks" }) : i.introspection.landmarks.items.map((landmark) => /* @__PURE__ */ jsxs5(Card, { label: `landmark ${landmark.id}`, children: [
-          /* @__PURE__ */ jsxs5("div", { children: [
-            /* @__PURE__ */ jsx5("strong", { children: landmark.divergenceType }),
-            " ",
-            /* @__PURE__ */ jsxs5(Badge, { tone: "info", children: [
-              "confidence ",
-              pad(landmark.confidence)
+        i.introspection !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 10 }, children: !i.introspection.landmarks.available ? /* @__PURE__ */ jsx5(Failure, { error: `Introspection landmarks unavailable: ${i.introspection.landmarks.error ?? "error"}` }) : i.introspection.landmarks.items.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "introspection landmarks" }) : i.introspection.landmarks.items.map((landmark) => /* @__PURE__ */ jsxs5(Card, { label: `landmark ${landmark.id}`, accent: "info", children: [
+          /* @__PURE__ */ jsxs5("div", { className: "g-card-header", children: [
+            /* @__PURE__ */ jsxs5("div", { className: "g-card-title", children: [
+              /* @__PURE__ */ jsx5("strong", { children: landmark.divergenceType }),
+              /* @__PURE__ */ jsxs5(Badge, { tone: "info", children: [
+                "confidence ",
+                pad(landmark.confidence)
+              ] })
             ] }),
             /* @__PURE__ */ jsxs5(Muted, { children: [
               whenIso(landmark.occurredAt),
               " · ",
-              landmark.channelId,
+              /* @__PURE__ */ jsx5(Mono, { children: landmark.channelId }),
               " · consent rev ",
               landmark.consentRevision
             ] })
           ] }),
-          /* @__PURE__ */ jsx5("div", { style: { whiteSpace: "pre-wrap", marginTop: 4 }, children: clip(landmark.observation, 320) }),
-          /* @__PURE__ */ jsxs5("div", { style: { whiteSpace: "pre-wrap", marginTop: 4 }, children: [
+          /* @__PURE__ */ jsx5("div", { className: "g-prose", style: { marginTop: 8 }, children: clip(landmark.observation, 320) }),
+          /* @__PURE__ */ jsxs5("div", { className: "g-quote", children: [
             /* @__PURE__ */ jsx5(Muted, { children: "Companion reflection: " }),
             clip(landmark.companionReflection, 320)
           ] })
         ] }, landmark.id)) })
       ] }) }) }),
-      /* @__PURE__ */ jsx5(AutomatonRunSummarySection, { title: "Recent reflection runs (scheduler.reflection)", automatonClass: "scheduler.reflection", garden }),
-      /* @__PURE__ */ jsxs5(Section, { title: "Reflection journal & templates", children: [
+      /* @__PURE__ */ jsx5(AutomatonRunSummarySection, { title: "Recent reflection runs (scheduler.reflection)", kicker: "Automata ledger", automatonClass: "scheduler.reflection", garden }),
+      /* @__PURE__ */ jsxs5(Section, { title: "Reflection journal & templates", kicker: "The Journal", children: [
         /* @__PURE__ */ jsx5(Show, { loaded: schedule, children: (h) => /* @__PURE__ */ jsxs5(Fragment4, { children: [
-          h.reflections.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "reflection templates" }) : /* @__PURE__ */ jsx5("ul", { children: h.reflections.map((r) => /* @__PURE__ */ jsxs5("li", { children: [
-            r.name,
+          h.reflections.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "reflection templates" }) : /* @__PURE__ */ jsx5("ul", { className: "g-list", style: { marginBottom: 10 }, children: h.reflections.map((r) => /* @__PURE__ */ jsxs5("li", { children: [
+            /* @__PURE__ */ jsx5("strong", { children: r.name }),
             " ",
+            /* @__PURE__ */ jsx5(Badge, { tone: r.enabled ? "ok" : "muted", children: r.enabled ? "on" : "off" }),
             /* @__PURE__ */ jsxs5(Muted, { children: [
-              "· reflection · ",
-              r.enabled ? "on" : "off",
+              "reflection",
               r.mode === void 0 ? "" : ` · ${r.mode}`
             ] })
           ] }, r.id)) }),
           reflectionTasks.map((task) => /* @__PURE__ */ jsx5(TaskRow, { task }, task.id))
         ] }) }),
-        inner.data?.reflections !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 8 }, children: !inner.data.reflections.journal.available ? /* @__PURE__ */ jsx5(Failure, { error: `Reflection journal unavailable: ${inner.data.reflections.journal.error ?? "error"}` }) : inner.data.reflections.journal.entries.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "reflection journal entries" }) : inner.data.reflections.journal.entries.map((entry) => /* @__PURE__ */ jsxs5(Card, { label: `reflection ${entry.id}`, children: [
-          /* @__PURE__ */ jsxs5("div", { children: [
-            /* @__PURE__ */ jsx5("strong", { children: entry.templateName ?? entry.kind }),
-            " ",
-            /* @__PURE__ */ jsx5(Badge, { tone: "info", children: entry.kind }),
-            entry.mode !== void 0 && /* @__PURE__ */ jsx5(Badge, { tone: "muted", children: entry.mode }),
+        inner.data?.reflections !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 10 }, children: !inner.data.reflections.journal.available ? /* @__PURE__ */ jsx5(Failure, { error: `Reflection journal unavailable: ${inner.data.reflections.journal.error ?? "error"}` }) : inner.data.reflections.journal.entries.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "reflection journal entries" }) : inner.data.reflections.journal.entries.map((entry) => /* @__PURE__ */ jsxs5(Card, { label: `reflection ${entry.id}`, accent: "info", children: [
+          /* @__PURE__ */ jsxs5("div", { className: "g-card-header", children: [
+            /* @__PURE__ */ jsxs5("div", { className: "g-card-title", children: [
+              /* @__PURE__ */ jsx5("strong", { children: entry.templateName ?? entry.kind }),
+              /* @__PURE__ */ jsx5(Badge, { tone: "info", children: entry.kind }),
+              entry.mode !== void 0 && /* @__PURE__ */ jsx5(Badge, { tone: "muted", children: entry.mode })
+            ] }),
             /* @__PURE__ */ jsxs5(Muted, { children: [
               whenIso(entry.occurredAt),
               " · ",
               entry.executionSource ?? entry.initiatorSurface
             ] })
           ] }),
-          entry.reason !== void 0 && /* @__PURE__ */ jsx5("div", { children: /* @__PURE__ */ jsxs5(Muted, { children: [
+          entry.reason !== void 0 && /* @__PURE__ */ jsx5("div", { style: { marginTop: 4 }, children: /* @__PURE__ */ jsxs5(Muted, { children: [
             "reason: ",
             entry.reason
           ] }) }),
-          entry.reflection !== void 0 && /* @__PURE__ */ jsx5("div", { style: { whiteSpace: "pre-wrap", marginTop: 4 }, children: clip(entry.reflection, 320) })
+          entry.reflection !== void 0 && /* @__PURE__ */ jsx5("div", { className: "g-quote", children: clip(entry.reflection, 320) })
         ] }, entry.id)) })
       ] })
     ] }),
     showConcerns && /* @__PURE__ */ jsxs5(Fragment4, { children: [
-      /* @__PURE__ */ jsx5(Section, { title: "Concerns", children: /* @__PURE__ */ jsx5(Show, { loaded: concerns, children: (c) => c.concerns.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "concerns" }) : c.concerns.map((concern) => /* @__PURE__ */ jsx5(ConcernRow, { garden, concern, onChanged: concerns.reload }, concern.id)) }) }),
-      /* @__PURE__ */ jsx5(Show, { loaded: inner, children: (i) => /* @__PURE__ */ jsxs5(Fragment4, { children: [
-        /* @__PURE__ */ jsx5(Section, { title: "Focus", children: /* @__PURE__ */ jsx5(FocusList, { focus: i.focus }) }),
-        /* @__PURE__ */ jsx5(Section, { title: "Emotion", children: /* @__PURE__ */ jsx5(EmotionFacts, { emotion: i.emotion }) }),
-        /* @__PURE__ */ jsx5(Section, { title: "Rhythm", children: /* @__PURE__ */ jsx5(Facts, { rows: [
-          ["Introspection", `${i.introspectionConsent.enabled ? "on" : "off"} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? "enabled" : "disabled")})`],
-          ["Wake window", i.wakeWindow === null ? "—" : `${i.wakeWindow.effective.localTime} ${i.wakeWindow.timeZone} (${i.wakeWindow.timingMode}, ${i.wakeWindow.source})`]
-        ] }) })
+      /* @__PURE__ */ jsx5(Section, { title: "Concerns", kicker: "Intention", children: /* @__PURE__ */ jsx5(Show, { loaded: concerns, children: (c) => c.concerns.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "concerns" }) : c.concerns.map((concern) => /* @__PURE__ */ jsx5(ConcernRow, { garden, concern, onChanged: concerns.reload }, concern.id)) }) }),
+      /* @__PURE__ */ jsx5(Show, { loaded: inner, children: (i) => /* @__PURE__ */ jsxs5("div", { className: "g-split", children: [
+        /* @__PURE__ */ jsxs5("div", { children: [
+          /* @__PURE__ */ jsx5(Section, { title: "Focus", kicker: "Attention", children: /* @__PURE__ */ jsx5(FocusList, { focus: i.focus }) }),
+          /* @__PURE__ */ jsx5(Section, { title: "Rhythm", kicker: "Temporal posture", children: /* @__PURE__ */ jsx5(Card, { accent: "ok", children: /* @__PURE__ */ jsx5(Facts, { rows: [
+            ["Introspection", `${i.introspectionConsent.enabled ? "on" : "off"} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? "enabled" : "disabled")})`],
+            ["Wake window", i.wakeWindow === null ? "—" : `${i.wakeWindow.effective.localTime} ${i.wakeWindow.timeZone} (${i.wakeWindow.timingMode}, ${i.wakeWindow.source})`]
+          ] }) }) })
+        ] }),
+        /* @__PURE__ */ jsx5("div", { children: /* @__PURE__ */ jsx5(Section, { title: "Emotion", kicker: "Affective state", children: /* @__PURE__ */ jsx5(Card, { accent: "info", children: /* @__PURE__ */ jsx5(EmotionFacts, { emotion: i.emotion }) }) }) })
       ] }) })
     ] }),
-    showSchedules && /* @__PURE__ */ jsxs5(Section, { title: "Schedules and heartbeat", children: [
+    showSchedules && /* @__PURE__ */ jsxs5(Section, { title: "Schedules and heartbeat", kicker: "The Rhythms", children: [
       /* @__PURE__ */ jsxs5(FilterBar, { children: [
         /* @__PURE__ */ jsxs5(Chip, { active: taskFilter === "all", onClick: () => setTaskFilter("all"), children: [
           "All (",
@@ -1214,12 +2454,12 @@ function InnerLifeScreen({ garden }) {
       ] }),
       /* @__PURE__ */ jsx5(Show, { loaded: schedule, children: (h) => /* @__PURE__ */ jsxs5(Fragment4, { children: [
         filteredTasks.length === 0 ? /* @__PURE__ */ jsx5(Empty, { what: "scheduled tasks" }) : filteredTasks.map((task) => /* @__PURE__ */ jsx5(TaskRow, { task }, task.id)),
-        /* @__PURE__ */ jsx5("ul", { children: h.reflections.map((r) => /* @__PURE__ */ jsxs5("li", { children: [
-          r.name,
+        h.reflections.length > 0 && /* @__PURE__ */ jsx5("ul", { className: "g-list", style: { marginTop: 10 }, children: h.reflections.map((r) => /* @__PURE__ */ jsxs5("li", { children: [
+          /* @__PURE__ */ jsx5("strong", { children: r.name }),
           " ",
+          /* @__PURE__ */ jsx5(Badge, { tone: r.enabled ? "ok" : "muted", children: r.enabled ? "on" : "off" }),
           /* @__PURE__ */ jsxs5(Muted, { children: [
-            "· reflection · ",
-            r.enabled ? "on" : "off",
+            "reflection",
             r.mode === void 0 ? "" : ` · ${r.mode}`
           ] })
         ] }, r.id)) })
@@ -1249,59 +2489,72 @@ function OverviewScreen({ garden }) {
     const failedTasks = o.heartbeat.tasks.filter((t) => t.lastOutcome === "failed" || t.lastError !== void 0);
     return /* @__PURE__ */ jsxs6(Fragment5, { children: [
       o.restartRequired && /* @__PURE__ */ jsx6(RestartNeeded, {}),
-      /* @__PURE__ */ jsx6(Facts, { rows: [
-        ["Companion", o.companionId],
+      /* @__PURE__ */ jsx6(StatGrid, { items: [
         ["Model", `${o.model.provider} / ${o.model.modelId}`],
-        ["Capability tier", o.tier.tier],
+        ["Capability tier", o.tier.tier, "info"],
         ...o.executionMode === void 0 ? [] : [["Execution mode", `automata: ${o.executionMode.automata} · free time: ${o.executionMode.freeTime}`]],
-        ["Latest session", o.latestSession === null ? "—" : `${o.latestSession.messageCount} messages, ${when(o.latestSession.lastActivityAt)}`]
+        ["Open concerns", String(o.openConcerns.length), o.openConcerns.length > 0 ? "warn" : "ok"],
+        ["Scheduled tasks", failedTasks.length > 0 ? `${failedTasks.length} failed / ${o.heartbeat.tasks.length}` : `${o.heartbeat.tasks.length} active`, failedTasks.length > 0 ? "danger" : "ok"]
       ] }),
       /* @__PURE__ */ jsxs6(FilterBar, { children: [
-        /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => garden.navigate("/garden-automata"), children: "Audit automata" }),
-        /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => garden.navigate("/garden-inner-life"), children: "Audit free time & introspection" })
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--primary", onClick: () => garden.navigate("/garden-automata"), children: "Audit automata" }),
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => garden.navigate("/garden-inner-life"), children: "Audit free time & introspection" }),
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => garden.navigate("/garden-sessions"), children: "Inspect sessions" })
       ] }),
-      failedTasks.length > 0 && /* @__PURE__ */ jsx6(Section, { title: `Failed scheduled tasks (${failedTasks.length})`, children: /* @__PURE__ */ jsx6("ul", { children: failedTasks.map((task) => /* @__PURE__ */ jsxs6("li", { children: [
-        /* @__PURE__ */ jsx6(Badge, { tone: "danger", children: "failed" }),
-        task.name,
-        " ",
-        /* @__PURE__ */ jsxs6(Muted, { children: [
-          "· ",
-          task.lastError ?? task.lastOutcome ?? "failed"
-        ] })
-      ] }, task.id)) }) }),
-      /* @__PURE__ */ jsx6(Section, { title: "Open concerns", children: o.openConcerns.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "open concerns" }) : /* @__PURE__ */ jsx6("ul", { children: o.openConcerns.map((c) => /* @__PURE__ */ jsxs6("li", { children: [
-        c.text,
-        " ",
-        /* @__PURE__ */ jsxs6(Muted, { children: [
-          "· ",
-          c.priority
-        ] })
-      ] }, c.id)) }) }),
-      /* @__PURE__ */ jsx6(Section, { title: "Focus", children: /* @__PURE__ */ jsx6(FocusList, { focus: o.focus }) }),
-      /* @__PURE__ */ jsx6(Section, { title: "Emotion", children: /* @__PURE__ */ jsx6(EmotionFacts, { emotion: o.emotion }) }),
-      /* @__PURE__ */ jsx6(Section, { title: "Heartbeat", children: o.heartbeat.tasks.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "scheduled tasks" }) : /* @__PURE__ */ jsx6("ul", { children: o.heartbeat.tasks.map((task) => /* @__PURE__ */ jsxs6("li", { children: [
-        task.name,
-        " ",
-        /* @__PURE__ */ jsxs6(Muted, { children: [
-          "· ",
-          task.state,
-          task.lastOutcome === void 0 ? "" : ` · last ${task.lastOutcome}`
+      /* @__PURE__ */ jsxs6("div", { className: "g-split", children: [
+        /* @__PURE__ */ jsxs6("div", { children: [
+          failedTasks.length > 0 && /* @__PURE__ */ jsx6(Section, { title: `Failed scheduled tasks (${failedTasks.length})`, kicker: "Attention needed", children: failedTasks.map((task) => /* @__PURE__ */ jsxs6(Card, { accent: "danger", children: [
+            /* @__PURE__ */ jsxs6("div", { className: "g-card-header", children: [
+              /* @__PURE__ */ jsxs6("div", { className: "g-card-title", children: [
+                /* @__PURE__ */ jsx6(Badge, { tone: "danger", children: "failed" }),
+                /* @__PURE__ */ jsx6("strong", { children: task.name })
+              ] }),
+              /* @__PURE__ */ jsx6(Mono, { children: task.id })
+            ] }),
+            /* @__PURE__ */ jsx6("div", { style: { marginTop: 6 }, children: /* @__PURE__ */ jsx6(Muted, { children: task.lastError ?? task.lastOutcome ?? "failed" }) })
+          ] }, task.id)) }),
+          /* @__PURE__ */ jsx6(Section, { title: "Open concerns", kicker: "Intention", children: o.openConcerns.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "open concerns" }) : /* @__PURE__ */ jsx6("ul", { className: "g-list", children: o.openConcerns.map((c) => /* @__PURE__ */ jsxs6("li", { children: [
+            /* @__PURE__ */ jsx6(Badge, { tone: c.priority === "high" ? "danger" : "warn", children: c.priority }),
+            /* @__PURE__ */ jsx6("span", { children: c.text })
+          ] }, c.id)) }) }),
+          /* @__PURE__ */ jsx6(Section, { title: "Heartbeat", kicker: "The Rhythms", children: o.heartbeat.tasks.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "scheduled tasks" }) : /* @__PURE__ */ jsx6("ul", { className: "g-list", children: o.heartbeat.tasks.map((task) => /* @__PURE__ */ jsx6("li", { children: /* @__PURE__ */ jsxs6("div", { className: "g-card-header", children: [
+            /* @__PURE__ */ jsxs6("div", { className: "g-card-title", children: [
+              /* @__PURE__ */ jsx6("strong", { children: task.name }),
+              /* @__PURE__ */ jsx6(Badge, { tone: statusTone(task.state), children: task.state }),
+              task.lastOutcome !== void 0 && /* @__PURE__ */ jsxs6(Badge, { tone: statusTone(task.lastOutcome), children: [
+                "last ",
+                task.lastOutcome
+              ] })
+            ] }),
+            task.lastError !== void 0 && task.lastError !== "" && /* @__PURE__ */ jsx6(Badge, { tone: "danger", children: task.lastError })
+          ] }) }, task.id)) }) }),
+          /* @__PURE__ */ jsx6(Section, { title: "Recent turns", kicker: "The Branches", children: /* @__PURE__ */ jsx6(TurnList, { turns: o.recentTurns }) })
         ] }),
-        task.lastError !== void 0 && task.lastError !== "" && /* @__PURE__ */ jsx6(Badge, { tone: "danger", children: task.lastError })
-      ] }, task.id)) }) }),
-      /* @__PURE__ */ jsx6(Section, { title: "Recent turns", children: /* @__PURE__ */ jsx6(TurnList, { turns: o.recentTurns }) })
+        /* @__PURE__ */ jsxs6("div", { children: [
+          /* @__PURE__ */ jsx6(Section, { title: "Runtime posture", kicker: "Companion", children: /* @__PURE__ */ jsx6(Card, { accent: "ok", children: /* @__PURE__ */ jsx6(Facts, { rows: [
+            ["Companion", /* @__PURE__ */ jsx6(Mono, { children: o.companionId })],
+            ["Model", /* @__PURE__ */ jsx6(Mono, { children: `${o.model.provider} / ${o.model.modelId}` })],
+            ["Capability tier", /* @__PURE__ */ jsx6(Badge, { tone: "info", children: o.tier.tier })],
+            ...o.executionMode === void 0 ? [] : [["Execution mode", `automata: ${o.executionMode.automata} · free time: ${o.executionMode.freeTime}`]],
+            ["Latest session", o.latestSession === null ? "—" : `${o.latestSession.messageCount} messages, ${when(o.latestSession.lastActivityAt)}`]
+          ] }) }) }),
+          /* @__PURE__ */ jsx6(Section, { title: "Focus", kicker: "Attention", children: /* @__PURE__ */ jsx6(FocusList, { focus: o.focus }) }),
+          /* @__PURE__ */ jsx6(Section, { title: "Emotion", kicker: "Affective state", children: /* @__PURE__ */ jsx6(Card, { accent: "info", children: /* @__PURE__ */ jsx6(EmotionFacts, { emotion: o.emotion }) }) })
+        ] })
+      ] })
     ] });
   } });
 }
 function MemoryFacts({ memory }) {
-  return /* @__PURE__ */ jsxs6(Muted, { children: [
-    memory.type,
-    " · ",
-    memory.sensitivity,
-    " · importance ",
-    memory.importance,
-    " · ",
-    when(memory.extractedAt)
+  return /* @__PURE__ */ jsxs6("div", { style: { marginTop: 8, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }, children: [
+    /* @__PURE__ */ jsx6(Badge, { tone: memoryTypeTone(memory.type), children: memory.type }),
+    /* @__PURE__ */ jsx6(Badge, { tone: memory.sensitivity === "confidential" ? "danger" : "muted", children: memory.sensitivity }),
+    /* @__PURE__ */ jsxs6(Muted, { children: [
+      "importance ",
+      memory.importance,
+      " · ",
+      when(memory.extractedAt)
+    ] })
   ] });
 }
 function MemoryRow({ garden, memory, onChanged, onDeleted }) {
@@ -1316,53 +2569,49 @@ function MemoryRow({ garden, memory, onChanged, onDeleted }) {
     setEditing(null);
     setReason("");
   };
-  return /* @__PURE__ */ jsxs6(Card, { label: `memory ${memory.id}`, children: [
-    /* @__PURE__ */ jsx6("div", { style: { whiteSpace: "pre-wrap" }, children: memory.text }),
+  return /* @__PURE__ */ jsxs6(Card, { label: `memory ${memory.id}`, accent: memoryTypeTone(memory.type), selected: editing !== null, children: [
+    /* @__PURE__ */ jsx6("div", { className: "g-prose", children: memory.text }),
     /* @__PURE__ */ jsx6(MemoryFacts, { memory }),
     /* @__PURE__ */ jsx6(Failure, { error: write.error }),
-    open && /* @__PURE__ */ jsx6(Show, { loaded: detail, children: ({ memory: full }) => /* @__PURE__ */ jsx6(Facts, { rows: [
-      ["Id", full.id],
+    open && /* @__PURE__ */ jsx6("div", { className: "g-detail-well", children: /* @__PURE__ */ jsx6(Show, { loaded: detail, children: ({ memory: full }) => /* @__PURE__ */ jsx6(Facts, { rows: [
+      ["Id", /* @__PURE__ */ jsx6(Mono, { children: full.id })],
       ["Source", full.sourceType ?? "—"],
-      ["Written by", full.provenance?.toolName ?? "—"],
+      ["Written by", /* @__PURE__ */ jsx6(Mono, { children: full.provenance?.toolName ?? "—" })],
       ["Confidence", full.confidence === void 0 ? "—" : pad2(full.confidence)],
       ["Tags", [...full.tags ?? [], ...full.scopeTags ?? []].join(", ") || "—"]
+    ] }) }) }),
+    editing === "redact" && /* @__PURE__ */ jsxs6("div", { className: "g-form-stack", children: [
+      /* @__PURE__ */ jsx6("textarea", { "aria-label": "Redacted text", rows: 3, className: "g-textarea", value: text, onChange: (e) => setText(e.target.value) }),
+      /* @__PURE__ */ jsxs6("div", { className: "g-form-row", children: [
+        /* @__PURE__ */ jsx6("input", { "aria-label": "Reason", placeholder: "Reason for redaction", className: "g-input", style: { flex: "1 1 200px" }, value: reason, onChange: (e) => setReason(e.target.value) }),
+        /* @__PURE__ */ jsx6(
+          "button",
+          {
+            type: "button",
+            className: "g-btn g-btn--primary",
+            disabled: write.busy || why === "" || text.trim() === "",
+            onClick: () => write.run(path.patchMemory(memory.id), { method: "PATCH", body: { text, reason: why } }, () => {
+              close();
+              onChanged();
+            }),
+            children: "Save redaction"
+          }
+        ),
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: close, children: "Cancel" })
+      ] })
+    ] }),
+    editing === "delete" && /* @__PURE__ */ jsx6("div", { className: "g-form-stack", children: /* @__PURE__ */ jsxs6("div", { className: "g-form-row", children: [
+      /* @__PURE__ */ jsx6("input", { "aria-label": "Reason", placeholder: "Reason (optional)", className: "g-input", style: { flex: "1 1 200px" }, value: reason, onChange: (e) => setReason(e.target.value) }),
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--danger", disabled: write.busy, onClick: () => write.run(path.deleteMemory(memory.id), { method: "POST", body: why === "" ? {} : { reason: why } }, onDeleted), children: "Delete" }),
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: close, children: "Cancel" })
     ] }) }),
-    editing === "redact" && /* @__PURE__ */ jsxs6("div", { children: [
-      /* @__PURE__ */ jsx6("textarea", { "aria-label": "Redacted text", rows: 3, style: { ...inputStyle, width: "100%" }, value: text, onChange: (e) => setText(e.target.value) }),
-      /* @__PURE__ */ jsx6("input", { "aria-label": "Reason", placeholder: "Reason", style: inputStyle, value: reason, onChange: (e) => setReason(e.target.value) }),
-      " ",
-      /* @__PURE__ */ jsx6(
-        "button",
-        {
-          type: "button",
-          style: controlStyle,
-          disabled: write.busy || why === "" || text.trim() === "",
-          onClick: () => write.run(path.patchMemory(memory.id), { method: "PATCH", body: { text, reason: why } }, () => {
-            close();
-            onChanged();
-          }),
-          children: "Save redaction"
-        }
-      ),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: close, children: "Cancel" })
-    ] }),
-    editing === "delete" && /* @__PURE__ */ jsxs6("div", { children: [
-      /* @__PURE__ */ jsx6("input", { "aria-label": "Reason", placeholder: "Reason (optional)", style: inputStyle, value: reason, onChange: (e) => setReason(e.target.value) }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => write.run(path.deleteMemory(memory.id), { method: "POST", body: why === "" ? {} : { reason: why } }, onDeleted), children: "Delete" }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: close, children: "Cancel" })
-    ] }),
-    editing === null && /* @__PURE__ */ jsxs6("div", { style: { marginTop: 4 }, children: [
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setOpen(!open), children: open ? "Hide details" : "Details" }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => {
+    editing === null && /* @__PURE__ */ jsxs6("div", { className: "g-card-actions", children: [
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => setOpen(!open), children: open ? "Hide details" : "Details" }),
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => {
         setText(memory.text);
         setEditing("redact");
       }, children: "Redact…" }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setEditing("delete"), children: "Delete…" })
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--danger", onClick: () => setEditing("delete"), children: "Delete…" })
     ] })
   ] });
 }
@@ -1373,24 +2622,21 @@ function DeletionProposals({ garden }) {
   const restore = (deleteId) => write.run(path.restoreMemory, { method: "POST", body: { deleteId } }, deletions.reload);
   return /* @__PURE__ */ jsx6(Show, { loaded: deletions, children: (d) => /* @__PURE__ */ jsxs6(Fragment5, { children: [
     /* @__PURE__ */ jsx6(Failure, { error: write.error }),
-    d.pending.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "deletions waiting for a decision" }) : d.pending.map((proposal) => /* @__PURE__ */ jsxs6(Card, { label: `proposal ${proposal.id}`, children: [
-      /* @__PURE__ */ jsx6("div", { children: proposal.explanation }),
-      /* @__PURE__ */ jsxs6(Muted, { children: [
-        proposal.justificationCategory,
-        " · ",
-        proposal.status,
-        " · ",
-        when(proposal.proposedAt)
+    d.pending.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "deletions waiting for a decision" }) : d.pending.map((proposal) => /* @__PURE__ */ jsxs6(Card, { label: `proposal ${proposal.id}`, accent: proposal.awaitingHostTurn === true ? "warn" : "danger", children: [
+      /* @__PURE__ */ jsx6("div", { className: "g-prose", children: proposal.explanation }),
+      /* @__PURE__ */ jsxs6("div", { style: { marginTop: 8 }, children: [
+        /* @__PURE__ */ jsx6(Badge, { tone: "warn", children: proposal.justificationCategory }),
+        /* @__PURE__ */ jsx6(Badge, { tone: statusTone(proposal.status), children: proposal.status }),
+        /* @__PURE__ */ jsx6(Muted, { children: when(proposal.proposedAt) })
       ] }),
-      proposal.awaitingHostTurn === true ? /* @__PURE__ */ jsx6("p", { children: /* @__PURE__ */ jsx6(Muted, { children: "The Hermes turn that asked for this is still deciding it." }) }) : /* @__PURE__ */ jsxs6("div", { style: { marginTop: 4 }, children: [
-        /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => decide(proposal, "approve"), children: "Approve deletion" }),
-        " ",
-        /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => decide(proposal, "reject"), children: "Keep the memory" })
+      proposal.awaitingHostTurn === true ? /* @__PURE__ */ jsx6("p", { style: { margin: "8px 0 0" }, children: /* @__PURE__ */ jsx6(Muted, { children: "The Hermes turn that asked for this is still deciding it." }) }) : /* @__PURE__ */ jsxs6("div", { className: "g-card-actions", children: [
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--danger", disabled: write.busy, onClick: () => decide(proposal, "approve"), children: "Approve deletion" }),
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--positive", disabled: write.busy, onClick: () => decide(proposal, "reject"), children: "Keep the memory" })
       ] })
     ] }, proposal.id)),
-    d.recoverable.length > 0 && /* @__PURE__ */ jsx6(Section, { title: "Recoverable", children: d.recoverable.map((proposal) => /* @__PURE__ */ jsxs6(Card, { label: `recoverable ${proposal.id}`, children: [
-      /* @__PURE__ */ jsx6("div", { children: proposal.explanation }),
-      proposal.deleteId !== void 0 && /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => restore(proposal.deleteId), children: "Restore" })
+    d.recoverable.length > 0 && /* @__PURE__ */ jsx6(Section, { title: "Recoverable", kicker: "Soft-deleted", children: d.recoverable.map((proposal) => /* @__PURE__ */ jsxs6(Card, { label: `recoverable ${proposal.id}`, accent: "muted", children: [
+      /* @__PURE__ */ jsx6("div", { className: "g-prose", children: proposal.explanation }),
+      proposal.deleteId !== void 0 && /* @__PURE__ */ jsx6("div", { className: "g-card-actions", children: /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--positive", disabled: write.busy, onClick: () => restore(proposal.deleteId), children: "Restore" }) })
     ] }, proposal.id)) })
   ] }) });
 }
@@ -1412,53 +2658,59 @@ function MemoriesScreen({ garden, pane }) {
   });
   const list = (memories) => memories.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "memories" }) : memories.map((memory) => /* @__PURE__ */ jsx6(MemoryRow, { garden, memory, onChanged: reload, onDeleted: deleted }, memory.id));
   return /* @__PURE__ */ jsxs6(Fragment5, { children: [
-    /* @__PURE__ */ jsxs6("form", { onSubmit: (e) => {
+    /* @__PURE__ */ jsxs6("form", { className: "g-toolbar", onSubmit: (e) => {
       e.preventDefault();
       setQuery(draft.trim());
     }, children: [
-      /* @__PURE__ */ jsx6("input", { "aria-label": "Search memories", placeholder: "Search memories", style: inputStyle, value: draft, onChange: (e) => setDraft(e.target.value) }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "submit", style: controlStyle, children: "Search" }),
-      " ",
-      query !== "" && /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => {
+      /* @__PURE__ */ jsx6("input", { "aria-label": "Search memories", placeholder: "Search memories…", className: "g-input", style: { flex: "1 1 240px" }, value: draft, onChange: (e) => setDraft(e.target.value) }),
+      /* @__PURE__ */ jsx6("button", { type: "submit", className: "g-btn g-btn--primary", children: "Search" }),
+      query !== "" && /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => {
         setDraft("");
         setQuery("");
       }, children: "Show all" })
     ] }),
     /* @__PURE__ */ jsx6(Failure, { error: write.error }),
-    lastDeleted !== null && /* @__PURE__ */ jsxs6("p", { role: "status", children: [
-      "Memory deleted. ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => restore(lastDeleted.deleteId), children: "Undo" })
+    lastDeleted !== null && /* @__PURE__ */ jsxs6("p", { role: "status", className: "g-undo-bar", children: [
+      /* @__PURE__ */ jsx6("span", { children: "Memory deleted." }),
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--positive", disabled: write.busy, onClick: () => restore(lastDeleted.deleteId), children: "Undo" })
     ] }),
-    /* @__PURE__ */ jsx6(Section, { title: query === "" ? "Memories" : `Matching “${query}”`, children: query === "" ? /* @__PURE__ */ jsx6(Show, { loaded: page, children: (p) => /* @__PURE__ */ jsxs6(Fragment5, { children: [
-      /* @__PURE__ */ jsx6("p", { children: /* @__PURE__ */ jsxs6(Muted, { children: [
+    /* @__PURE__ */ jsx6(Section, { title: query === "" ? "Memories" : `Matching “${query}”`, kicker: "The Roots", children: query === "" ? /* @__PURE__ */ jsx6(Show, { loaded: page, children: (p) => /* @__PURE__ */ jsxs6(Fragment5, { children: [
+      /* @__PURE__ */ jsx6("p", { style: { margin: "0 0 10px" }, children: /* @__PURE__ */ jsxs6(Muted, { children: [
         p.pagination.total,
         " memories",
         p.withheldBySubjectAuthorizationCount === void 0 || p.withheldBySubjectAuthorizationCount === 0 ? "" : `, ${p.withheldBySubjectAuthorizationCount} withheld`
       ] }) }),
       list(p.memories)
     ] }) }) : /* @__PURE__ */ jsx6(Show, { loaded: search, children: (s) => list(s.results) }) }),
-    /* @__PURE__ */ jsxs6(Section, { title: "Deletions the companion asked for", children: [
-      pane !== void 0 && /* @__PURE__ */ jsx6("p", { children: /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: pane.toggle, children: pane.shown ? "Hide the side pane" : "Show beside the chat" }) }),
-      /* @__PURE__ */ jsx6(DeletionProposals, { garden })
-    ] })
+    /* @__PURE__ */ jsx6(
+      Section,
+      {
+        title: "Deletions the companion asked for",
+        kicker: "Consent gate",
+        right: pane !== void 0 && /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: pane.toggle, children: pane.shown ? "Hide the side pane" : "Show beside the chat" }),
+        children: /* @__PURE__ */ jsx6(DeletionProposals, { garden })
+      }
+    )
   ] });
 }
 function History({ entries, onRollback, busy }) {
   if (entries.length === 0) return /* @__PURE__ */ jsx6(Empty, { what: "earlier versions" });
-  return /* @__PURE__ */ jsx6("ul", { children: entries.map((entry) => /* @__PURE__ */ jsxs6("li", { children: [
-    "v",
-    entry.version,
-    " ",
-    /* @__PURE__ */ jsxs6(Muted, { children: [
-      "· ",
-      entry.timestamp,
-      " · ",
-      entry.updatedBy,
-      entry.reason === void 0 ? "" : ` · ${entry.reason}`
+  return /* @__PURE__ */ jsx6("ul", { className: "g-list", style: { marginTop: 8 }, children: entries.map((entry) => /* @__PURE__ */ jsxs6("li", { className: "g-card-header", children: [
+    /* @__PURE__ */ jsxs6("div", { children: [
+      /* @__PURE__ */ jsxs6("strong", { children: [
+        "v",
+        entry.version
+      ] }),
+      " ",
+      /* @__PURE__ */ jsxs6(Muted, { children: [
+        "· ",
+        entry.timestamp,
+        " · ",
+        entry.updatedBy,
+        entry.reason === void 0 ? "" : ` · ${entry.reason}`
+      ] })
     ] }),
-    " ",
-    /* @__PURE__ */ jsxs6("button", { type: "button", style: controlStyle, disabled: busy, onClick: () => onRollback(entry.version), children: [
+    /* @__PURE__ */ jsxs6("button", { type: "button", className: "g-btn", disabled: busy, onClick: () => onRollback(entry.version), children: [
       "Roll back to v",
       entry.version
     ] })
@@ -1475,30 +2727,32 @@ function LayerRow({ garden, layer, canWrite, onChanged }) {
     detail.reload();
     onChanged();
   };
-  return /* @__PURE__ */ jsxs6(Card, { label: `layer ${layer.id}`, children: [
-    /* @__PURE__ */ jsx6("strong", { children: layer.name }),
-    " ",
-    /* @__PURE__ */ jsxs6(Muted, { children: [
-      layer.identifier,
-      " · v",
-      layer.version,
-      " · ",
-      layer.enabled ? "on" : "off",
-      " · ",
-      layer.updatedAt
+  return /* @__PURE__ */ jsxs6(Card, { label: `layer ${layer.id}`, accent: layer.enabled ? "ok" : "muted", selected: content !== null || view !== null, children: [
+    /* @__PURE__ */ jsxs6("div", { className: "g-card-header", children: [
+      /* @__PURE__ */ jsxs6("div", { className: "g-card-title", children: [
+        /* @__PURE__ */ jsx6("strong", { children: layer.name }),
+        /* @__PURE__ */ jsx6(Badge, { tone: layer.enabled ? "ok" : "muted", children: layer.enabled ? "on" : "off" }),
+        /* @__PURE__ */ jsx6(Badge, { tone: "info", children: layer.type }),
+        /* @__PURE__ */ jsx6(Mono, { children: layer.identifier })
+      ] }),
+      /* @__PURE__ */ jsxs6(Muted, { children: [
+        "v",
+        layer.version,
+        " · ",
+        layer.updatedAt
+      ] })
     ] }),
     /* @__PURE__ */ jsx6(Failure, { error: write.error }),
-    content === null ? /* @__PURE__ */ jsxs6("div", { style: { marginTop: 4 }, children: [
-      editable && /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setContent(layer.content), children: "Edit" }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setView(view === "diff" ? null : "diff"), children: view === "diff" ? "Hide change" : "Last change" }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setView(view === "history" ? null : "history"), children: view === "history" ? "Hide history" : "History" })
-    ] }) : /* @__PURE__ */ jsxs6("div", { children: [
-      /* @__PURE__ */ jsx6("textarea", { "aria-label": `${layer.name} content`, rows: 8, style: { ...inputStyle, width: "100%" }, value: content, onChange: (e) => setContent(e.target.value) }),
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => write.run(path.layer(layer.id), { method: "PATCH", body: { content } }, changed), children: "Save" }),
-      " ",
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setContent(null), children: "Cancel" })
+    content === null ? /* @__PURE__ */ jsxs6("div", { className: "g-card-actions", children: [
+      editable && /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--primary", onClick: () => setContent(layer.content), children: "Edit" }),
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => setView(view === "diff" ? null : "diff"), children: view === "diff" ? "Hide change" : "Last change" }),
+      /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => setView(view === "history" ? null : "history"), children: view === "history" ? "Hide history" : "History" })
+    ] }) : /* @__PURE__ */ jsxs6("div", { className: "g-form-stack", children: [
+      /* @__PURE__ */ jsx6("textarea", { "aria-label": `${layer.name} content`, rows: 8, className: "g-textarea g-textarea--mono", value: content, onChange: (e) => setContent(e.target.value) }),
+      /* @__PURE__ */ jsxs6("div", { className: "g-form-row", children: [
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--primary", disabled: write.busy, onClick: () => write.run(path.layer(layer.id), { method: "PATCH", body: { content } }, changed), children: "Save" }),
+        /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => setContent(null), children: "Cancel" })
+      ] })
     ] }),
     view === "diff" && /* @__PURE__ */ jsx6(LayerDiffView, { rest: garden.rest, layerId: layer.id }),
     view === "history" && /* @__PURE__ */ jsx6(Show, { loaded: detail, children: (d) => /* @__PURE__ */ jsx6(History, { entries: d.layerHistory ?? [], busy: write.busy || !editable, onRollback: (version) => write.run(path.layerRollback(layer.id), { method: "POST", body: { version } }, changed) }) })
@@ -1513,46 +2767,47 @@ function PersonaScreen({ garden }) {
   const [field, setField] = useState5(null);
   return /* @__PURE__ */ jsxs6(Fragment5, { children: [
     /* @__PURE__ */ jsx6(Failure, { error: write.error }),
-    /* @__PURE__ */ jsx6(Section, { title: "Persona card", children: /* @__PURE__ */ jsx6(Show, { loaded: identity, children: (i) => /* @__PURE__ */ jsxs6(Fragment5, { children: [
-      /* @__PURE__ */ jsx6("p", { children: /* @__PURE__ */ jsxs6(Muted, { children: [
+    /* @__PURE__ */ jsx6(Section, { title: "Persona card", kicker: "The Seeds", children: /* @__PURE__ */ jsx6(Show, { loaded: identity, children: (i) => /* @__PURE__ */ jsxs6(Fragment5, { children: [
+      /* @__PURE__ */ jsx6("p", { style: { margin: "0 0 10px" }, children: /* @__PURE__ */ jsxs6(Badge, { tone: "info", children: [
         "Version ",
         i.version
       ] }) }),
-      CARD_FIELDS.map((name) => /* @__PURE__ */ jsxs6(Card, { label: `card ${name}`, children: [
-        /* @__PURE__ */ jsx6(Muted, { children: name }),
-        field?.name === name ? /* @__PURE__ */ jsxs6("div", { children: [
-          /* @__PURE__ */ jsx6("textarea", { "aria-label": name, rows: 4, style: { ...inputStyle, width: "100%" }, value: field.value, onChange: (e) => setField({ name, value: e.target.value }) }),
-          /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => write.run(path.identityField, { method: "PATCH", body: { field: name, value: field.value } }, () => {
-            setField(null);
-            identity.reload();
-          }), children: "Save" }),
-          " ",
-          /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setField(null), children: "Cancel" })
-        ] }) : /* @__PURE__ */ jsxs6(Fragment5, { children: [
-          /* @__PURE__ */ jsx6("div", { style: { whiteSpace: "pre-wrap" }, children: i.card.data[name] === "" ? /* @__PURE__ */ jsx6(Muted, { children: "(empty)" }) : i.card.data[name] }),
-          /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setField({ name, value: i.card.data[name] }), children: "Edit" })
-        ] })
+      CARD_FIELDS.map((name) => /* @__PURE__ */ jsxs6(Card, { label: `card ${name}`, selected: field?.name === name, children: [
+        /* @__PURE__ */ jsxs6("div", { className: "g-card-header", style: { marginBottom: 6 }, children: [
+          /* @__PURE__ */ jsx6("div", { className: "g-kicker", style: { margin: 0 }, children: name }),
+          field?.name !== name && /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => setField({ name, value: i.card.data[name] }), children: "Edit" })
+        ] }),
+        field?.name === name ? /* @__PURE__ */ jsxs6("div", { className: "g-form-stack", style: { marginTop: 6, paddingTop: 6 }, children: [
+          /* @__PURE__ */ jsx6("textarea", { "aria-label": name, rows: 4, className: "g-textarea", value: field.value, onChange: (e) => setField({ name, value: e.target.value }) }),
+          /* @__PURE__ */ jsxs6("div", { className: "g-form-row", children: [
+            /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--primary", disabled: write.busy, onClick: () => write.run(path.identityField, { method: "PATCH", body: { field: name, value: field.value } }, () => {
+              setField(null);
+              identity.reload();
+            }), children: "Save" }),
+            /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn", onClick: () => setField(null), children: "Cancel" })
+          ] })
+        ] }) : /* @__PURE__ */ jsx6("div", { className: "g-prose", children: i.card.data[name] === "" ? /* @__PURE__ */ jsx6(Muted, { children: "(empty)" }) : i.card.data[name] })
       ] }, name)),
-      /* @__PURE__ */ jsx6(Section, { title: "Card history", children: /* @__PURE__ */ jsx6(History, { entries: i.history, busy: write.busy, onRollback: (version) => write.run(path.identityRollback, { method: "POST", body: { version } }, identity.reload) }) })
+      /* @__PURE__ */ jsx6(Section, { title: "Card history", kicker: "Revisions", children: /* @__PURE__ */ jsx6(History, { entries: i.history, busy: write.busy, onRollback: (version) => write.run(path.identityRollback, { method: "POST", body: { version } }, identity.reload) }) })
     ] }) }) }),
-    /* @__PURE__ */ jsx6(Section, { title: "Prompt layers", children: /* @__PURE__ */ jsx6(Show, { loaded: prompts, children: (p) => p.layers.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "prompt layers" }) : /* @__PURE__ */ jsx6(Fragment5, { children: p.layers.map((l) => /* @__PURE__ */ jsx6(LayerRow, { garden, layer: l, canWrite: p.canWriteOperatorLayers, onChanged: prompts.reload }, l.id)) }) }) }),
-    /* @__PURE__ */ jsx6(Section, { title: "Values", children: /* @__PURE__ */ jsx6(Show, { loaded: constitution, children: (c) => c.companionLayer === null ? /* @__PURE__ */ jsx6(Empty, { what: "values the companion has derived yet" }) : /* @__PURE__ */ jsxs6(Card, { label: "values", children: [
-      /* @__PURE__ */ jsxs6(Muted, { children: [
+    /* @__PURE__ */ jsx6(Section, { title: "Prompt layers", kicker: "The Soil", children: /* @__PURE__ */ jsx6(Show, { loaded: prompts, children: (p) => p.layers.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "prompt layers" }) : /* @__PURE__ */ jsx6(Fragment5, { children: p.layers.map((l) => /* @__PURE__ */ jsx6(LayerRow, { garden, layer: l, canWrite: p.canWriteOperatorLayers, onChanged: prompts.reload }, l.id)) }) }) }),
+    /* @__PURE__ */ jsx6(Section, { title: "Values", kicker: "The Journal", children: /* @__PURE__ */ jsx6(Show, { loaded: constitution, children: (c) => c.companionLayer === null ? /* @__PURE__ */ jsx6(Empty, { what: "values the companion has derived yet" }) : /* @__PURE__ */ jsxs6(Card, { label: "values", accent: "info", children: [
+      /* @__PURE__ */ jsxs6("div", { className: "g-kicker", style: { marginBottom: 6 }, children: [
         c.companionLayer.title,
         " (the companion writes this layer)"
       ] }),
-      /* @__PURE__ */ jsx6("div", { style: { whiteSpace: "pre-wrap" }, children: c.companionLayer.content })
+      /* @__PURE__ */ jsx6("div", { className: "g-prose", children: c.companionLayer.content })
     ] }) }) }),
-    /* @__PURE__ */ jsx6(Section, { title: "North star", children: /* @__PURE__ */ jsx6(Show, { loaded: northStar, children: (n) => n.items.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "north-star items" }) : n.items.map((item) => /* @__PURE__ */ jsxs6(Card, { label: `north star ${item.id}`, children: [
-      /* @__PURE__ */ jsx6("strong", { children: item.title }),
-      " ",
-      /* @__PURE__ */ jsxs6(Muted, { children: [
-        "· ",
-        item.scope,
-        " · ",
-        item.enabled ? "on" : "off"
-      ] }),
-      /* @__PURE__ */ jsx6("div", { style: { whiteSpace: "pre-wrap" }, children: item.content })
+    /* @__PURE__ */ jsx6(Section, { title: "North star", kicker: "Guiding principles", children: /* @__PURE__ */ jsx6(Show, { loaded: northStar, children: (n) => n.items.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "north-star items" }) : n.items.map((item) => /* @__PURE__ */ jsxs6(Card, { label: `north star ${item.id}`, accent: item.enabled ? "warn" : "muted", children: [
+      /* @__PURE__ */ jsx6("div", { className: "g-card-header", style: { marginBottom: 6 }, children: /* @__PURE__ */ jsxs6("div", { className: "g-card-title", children: [
+        /* @__PURE__ */ jsx6("strong", { children: item.title }),
+        /* @__PURE__ */ jsx6(Badge, { tone: item.enabled ? "ok" : "muted", children: item.enabled ? "on" : "off" }),
+        /* @__PURE__ */ jsxs6(Muted, { children: [
+          "· ",
+          item.scope
+        ] })
+      ] }) }),
+      /* @__PURE__ */ jsx6("div", { className: "g-prose", children: item.content })
     ] }, item.id)) }) })
   ] });
 }
@@ -1563,41 +2818,47 @@ function PeopleScreen({ garden }) {
   const write = useWrite(garden.rest);
   const decide = (proposal, decision) => write.run(path.decideGraphProposal(proposal.id, decision), decision === "approve" ? { method: "POST", body: {} } : { method: "POST" }, proposals.reload);
   return /* @__PURE__ */ jsxs6(Fragment5, { children: [
-    /* @__PURE__ */ jsx6(Section, { title: "Contacts", children: /* @__PURE__ */ jsx6(Show, { loaded: contacts, children: (c) => c.contacts.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "contacts" }) : c.contacts.map((contact) => /* @__PURE__ */ jsxs6(Card, { label: `contact ${contact.id}`, children: [
-      /* @__PURE__ */ jsx6("strong", { children: contact.displayName }),
-      " ",
-      /* @__PURE__ */ jsxs6(Muted, { children: [
-        contact.trustLevel,
-        " · ",
+    /* @__PURE__ */ jsx6(Section, { title: "Contacts", kicker: "The Visitors", children: /* @__PURE__ */ jsx6(Show, { loaded: contacts, children: (c) => c.contacts.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "contacts" }) : /* @__PURE__ */ jsx6("div", { className: "g-card-grid", children: c.contacts.map((contact) => /* @__PURE__ */ jsxs6(Card, { label: `contact ${contact.id}`, accent: "ok", children: [
+      /* @__PURE__ */ jsxs6("div", { className: "g-card-header", children: [
+        /* @__PURE__ */ jsx6("strong", { children: contact.displayName }),
+        /* @__PURE__ */ jsx6(Badge, { tone: "info", children: contact.trustLevel })
+      ] }),
+      /* @__PURE__ */ jsx6("div", { style: { marginTop: 6 }, children: /* @__PURE__ */ jsxs6(Muted, { children: [
         contact.relationshipType,
         " · last seen ",
         contact.lastSeen
-      ] })
-    ] }, contact.id)) }) }),
-    /* @__PURE__ */ jsx6(Section, { title: "Biographical claims", children: /* @__PURE__ */ jsx6(Show, { loaded: claims, children: (c) => c.claims.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "claims" }) : /* @__PURE__ */ jsx6("ul", { children: c.claims.map((claim) => /* @__PURE__ */ jsxs6("li", { children: [
-      claim.kind,
+      ] }) })
+    ] }, contact.id)) }) }) }),
+    /* @__PURE__ */ jsx6(Section, { title: "Biographical claims", kicker: "Social memory", children: /* @__PURE__ */ jsx6(Show, { loaded: claims, children: (c) => c.claims.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "claims" }) : /* @__PURE__ */ jsx6("ul", { className: "g-list", children: c.claims.map((claim) => /* @__PURE__ */ jsxs6("li", { children: [
+      /* @__PURE__ */ jsx6("strong", { children: claim.kind }),
       " ",
-      /* @__PURE__ */ jsxs6(Muted, { children: [
+      /* @__PURE__ */ jsx6(Badge, { tone: statusTone(claim.status), children: claim.status }),
+      claim.derivation !== void 0 && /* @__PURE__ */ jsxs6(Muted, { children: [
         "· ",
-        claim.status,
-        claim.derivation === void 0 ? "" : ` · ${claim.derivation}`
+        claim.derivation
       ] })
     ] }, claim.id)) }) }) }),
-    /* @__PURE__ */ jsxs6(Section, { title: "Relationship proposals", children: [
+    /* @__PURE__ */ jsxs6(Section, { title: "Relationship proposals", kicker: "Graph review", children: [
       /* @__PURE__ */ jsx6(Failure, { error: write.error }),
-      /* @__PURE__ */ jsx6(Show, { loaded: proposals, children: (p) => p.proposals.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "relationship proposals" }) : p.proposals.map((proposal) => /* @__PURE__ */ jsxs6(Card, { label: `relationship ${proposal.id}`, children: [
-        proposal.sourceDisplayName,
-        " → ",
-        proposal.targetDisplayName,
-        ": ",
-        proposal.relationshipType,
-        " ",
-        /* @__PURE__ */ jsx6(Badge, { tone: statusTone(proposal.status), children: proposal.status }),
-        /* @__PURE__ */ jsx6("div", { children: /* @__PURE__ */ jsx6(Muted, { children: proposal.rationale }) }),
-        proposal.status === "pending" && /* @__PURE__ */ jsxs6("div", { style: { marginTop: 4 }, children: [
-          /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => decide(proposal, "approve"), children: "Approve" }),
-          " ",
-          /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy, onClick: () => decide(proposal, "reject"), children: "Reject" })
+      /* @__PURE__ */ jsx6(Show, { loaded: proposals, children: (p) => p.proposals.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "relationship proposals" }) : p.proposals.map((proposal) => /* @__PURE__ */ jsxs6(Card, { label: `relationship ${proposal.id}`, accent: statusTone(proposal.status), children: [
+        /* @__PURE__ */ jsxs6("div", { className: "g-card-header", children: [
+          /* @__PURE__ */ jsxs6("div", { className: "g-card-title", children: [
+            /* @__PURE__ */ jsxs6("strong", { children: [
+              proposal.sourceDisplayName,
+              " → ",
+              proposal.targetDisplayName
+            ] }),
+            /* @__PURE__ */ jsxs6(Muted, { children: [
+              ": ",
+              proposal.relationshipType
+            ] })
+          ] }),
+          /* @__PURE__ */ jsx6(Badge, { tone: statusTone(proposal.status), children: proposal.status })
+        ] }),
+        /* @__PURE__ */ jsx6("div", { style: { marginTop: 6 }, children: /* @__PURE__ */ jsx6(Muted, { children: proposal.rationale }) }),
+        proposal.status === "pending" && /* @__PURE__ */ jsxs6("div", { className: "g-card-actions", children: [
+          /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--positive", disabled: write.busy, onClick: () => decide(proposal, "approve"), children: "Approve" }),
+          /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--danger", disabled: write.busy, onClick: () => decide(proposal, "reject"), children: "Reject" })
         ] })
       ] }, proposal.id)) })
     ] })
@@ -1625,7 +2886,8 @@ function SessionsScreen({ garden }) {
           {
             "aria-label": "Filter sessions",
             placeholder: "Filter by session or space id…",
-            style: inputStyle,
+            className: "g-input",
+            style: { flex: "1 1 220px" },
             value: search,
             onChange: (e) => setSearch(e.target.value)
           }
@@ -1639,16 +2901,24 @@ function SessionsScreen({ garden }) {
         /* @__PURE__ */ jsx6(Chip, { active: kind === "hermes", onClick: () => setKind("hermes"), children: "Hermes" }),
         /* @__PURE__ */ jsx6(Chip, { active: kind === "internal", onClick: () => setKind("internal"), children: "Internal" })
       ] }),
-      visible.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "sessions" }) : visible.map((row) => /* @__PURE__ */ jsxs6(Card, { label: `session ${row.sessionId}`, children: [
-        /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, onClick: () => setOpen(open === row.channelId ? null : row.channelId), children: row.channelId }),
-        " ",
-        /* @__PURE__ */ jsxs6(Muted, { children: [
-          row.messageCount,
-          " messages · ",
-          when(row.lastActivityAt)
-        ] }),
-        open === row.channelId && /* @__PURE__ */ jsx6(Conversation, { garden, conversationKey: row.channelId })
-      ] }, row.sessionId))
+      visible.length === 0 ? /* @__PURE__ */ jsx6(Empty, { what: "sessions" }) : visible.map((row) => {
+        const isOpen = open === row.channelId;
+        const isFreeTime = row.channelId.includes("free-time") || row.channelId.includes("reflection");
+        return /* @__PURE__ */ jsxs6(Card, { label: `session ${row.sessionId}`, accent: isFreeTime ? "info" : "ok", selected: isOpen, interactive: true, children: [
+          /* @__PURE__ */ jsxs6("div", { className: "g-card-header", children: [
+            /* @__PURE__ */ jsxs6("div", { className: "g-card-title", children: [
+              /* @__PURE__ */ jsx6("button", { type: "button", className: isOpen ? "g-btn g-btn--primary" : "g-btn", onClick: () => setOpen(isOpen ? null : row.channelId), children: row.channelId }),
+              isFreeTime && /* @__PURE__ */ jsx6(Badge, { tone: "info", children: "inner" })
+            ] }),
+            /* @__PURE__ */ jsxs6(Muted, { children: [
+              row.messageCount,
+              " messages · ",
+              when(row.lastActivityAt)
+            ] })
+          ] }),
+          isOpen && /* @__PURE__ */ jsx6(Conversation, { garden, conversationKey: row.channelId })
+        ] }, row.sessionId);
+      })
     ] });
   } });
 }
@@ -1679,42 +2949,43 @@ function SettingsScreen({ garden }) {
   return /* @__PURE__ */ jsx6(Show, { loaded: settings, children: (s) => /* @__PURE__ */ jsxs6(Fragment5, { children: [
     saved && /* @__PURE__ */ jsx6(RestartNeeded, {}),
     /* @__PURE__ */ jsx6(Failure, { error: invalid ?? write.error }),
-    /* @__PURE__ */ jsxs6(Section, { title: "Model", children: [
-      /* @__PURE__ */ jsx6(Facts, { rows: [["Provider", s.model.provider], ["Model", s.model.modelId]] }),
-      /* @__PURE__ */ jsx6("p", { children: /* @__PURE__ */ jsx6(Muted, { children: "Set in the standalone config." }) })
+    /* @__PURE__ */ jsxs6("div", { className: "g-split", children: [
+      /* @__PURE__ */ jsx6(Section, { title: "Model", kicker: "Active inference", children: /* @__PURE__ */ jsxs6(Card, { accent: "ok", children: [
+        /* @__PURE__ */ jsx6(Facts, { rows: [["Provider", /* @__PURE__ */ jsx6(Mono, { children: s.model.provider })], ["Model", /* @__PURE__ */ jsx6(Mono, { children: s.model.modelId })]] }),
+        /* @__PURE__ */ jsx6("p", { style: { margin: "10px 0 0" }, children: /* @__PURE__ */ jsx6(Muted, { children: "Set in the standalone config." }) })
+      ] }) }),
+      /* @__PURE__ */ jsx6(Section, { title: "Capability tier", kicker: "Context budget", children: /* @__PURE__ */ jsx6(Card, { accent: "info", children: /* @__PURE__ */ jsxs6("div", { className: "g-form-row", children: [
+        /* @__PURE__ */ jsx6("select", { "aria-label": "Capability tier", className: "g-select", value: tier ?? s.tier.tier, onChange: (e) => setTier(e.target.value), children: TIERS.map((t) => /* @__PURE__ */ jsx6("option", { value: t, children: t }, t)) }),
+        /* @__PURE__ */ jsx6(
+          "button",
+          {
+            type: "button",
+            className: "g-btn g-btn--primary",
+            disabled: write.busy || tier === null || tier === s.tier.tier,
+            onClick: () => write.run(path.tier, { method: "PUT", body: { tier, customTokens: s.tier.customTokens } }, done),
+            children: "Save tier"
+          }
+        )
+      ] }) }) })
     ] }),
-    /* @__PURE__ */ jsxs6(Section, { title: "Capability tier", children: [
-      /* @__PURE__ */ jsx6("select", { "aria-label": "Capability tier", style: controlStyle, value: tier ?? s.tier.tier, onChange: (e) => setTier(e.target.value), children: TIERS.map((t) => /* @__PURE__ */ jsx6("option", { value: t, children: t }, t)) }),
-      " ",
-      /* @__PURE__ */ jsx6(
-        "button",
-        {
-          type: "button",
-          style: controlStyle,
-          disabled: write.busy || tier === null || tier === s.tier.tier,
-          onClick: () => write.run(path.tier, { method: "PUT", body: { tier, customTokens: s.tier.customTokens } }, done),
-          children: "Save tier"
-        }
-      )
-    ] }),
-    /* @__PURE__ */ jsxs6(Section, { title: "Scheduler", children: [
+    /* @__PURE__ */ jsx6(Section, { title: "Scheduler", kicker: "Owner configuration", description: "Mutable scheduler policy owned by this companion. Saved edits take effect after restarting Lite.", children: /* @__PURE__ */ jsxs6(Card, { children: [
       /* @__PURE__ */ jsx6(
         "textarea",
         {
           "aria-label": "Scheduler settings",
           rows: 16,
-          style: { ...inputStyle, width: "100%", fontFamily: "var(--font-mono, monospace)" },
+          className: "g-textarea g-textarea--mono",
           value: scheduler ?? JSON.stringify(s.scheduler, null, 2),
           onChange: (e) => setScheduler(e.target.value)
         }
       ),
-      /* @__PURE__ */ jsx6("button", { type: "button", style: controlStyle, disabled: write.busy || scheduler === null, onClick: () => saveScheduler(scheduler ?? ""), children: "Save scheduler" })
-    ] })
+      /* @__PURE__ */ jsx6("div", { className: "g-card-actions", children: /* @__PURE__ */ jsx6("button", { type: "button", className: "g-btn g-btn--primary", disabled: write.busy || scheduler === null, onClick: () => saveScheduler(scheduler ?? ""), children: "Save scheduler" }) })
+    ] }) })
   ] }) });
 }
 
 // integrations/hermes/desktop/src/plugin.tsx
-import { jsx as jsx7 } from "react/jsx-runtime";
+import { jsx as jsx7, jsxs as jsxs7 } from "react/jsx-runtime";
 var PLUGIN_ID = "psfn_lite";
 var PANE_KEY = "deletionsPane";
 function useHostAtom(atom, fallback) {
@@ -1734,8 +3005,14 @@ function useScopedGarden(base) {
   );
 }
 function ScopedDeletionProposals({ base }) {
+  useGardenStyles();
   const garden = useScopedGarden(base);
-  return /* @__PURE__ */ jsx7(DeletionProposals, { garden });
+  const mode = readThemeMode();
+  return /* @__PURE__ */ jsxs7("div", { className: "psfn-garden g-pane", "data-garden-mode": mode, children: [
+    /* @__PURE__ */ jsx7("div", { className: "g-kicker", children: "Garden · The Roots" }),
+    /* @__PURE__ */ jsx7("h2", { className: "g-section-title", style: { marginBottom: 10 }, children: "Memory deletions" }),
+    /* @__PURE__ */ jsx7(DeletionProposals, { garden })
+  ] });
 }
 function deletionsPane(ctx, base) {
   let remove = null;
@@ -1747,7 +3024,7 @@ function deletionsPane(ctx, base) {
         area: PANES_AREA,
         title: "Memory deletions",
         data: { placement: "right", collapsible: true },
-        render: () => /* @__PURE__ */ jsx7("div", { style: { padding: "8px 10px", overflow: "auto", height: "100%", boxSizing: "border-box" }, children: /* @__PURE__ */ jsx7(ScopedDeletionProposals, { base }) })
+        render: () => /* @__PURE__ */ jsx7(ScopedDeletionProposals, { base })
       });
     } else if (!on && remove !== null) {
       remove();
