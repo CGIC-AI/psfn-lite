@@ -1,8 +1,8 @@
 /**
  * The part of Hermes Desktop's plugin SDK the Garden uses, as Hermes 2bd378e
- * declares it. Desktop rewrites the bare `@hermes/plugin-sdk` import of a
- * runtime plugin to its live SDK (apps/desktop/src/contrib/runtime-loader.ts),
- * so nothing here is bundled.
+ * and later (v1.0.8) declare it. Desktop rewrites the bare `@hermes/plugin-sdk`
+ * import of a runtime plugin to its live SDK (apps/desktop/src/contrib/
+ * runtime-loader.ts), so nothing here is bundled.
  *
  * Sources: apps/desktop/src/contrib/plugin.ts (HermesPlugin, PluginContext,
  * PluginContribution, PluginStorage), apps/desktop/src/api/plugins.ts
@@ -10,7 +10,7 @@
  * SIDEBAR_NAV_AREA, RouteContribution, SidebarNavContribution),
  * apps/desktop/src/sdk/areas.ts (PANES_AREA), apps/desktop/src/lib/transcript-
  * directives.ts (TRANSCRIPT_DIRECTIVE_AREA, its contribution and props), and
- * apps/desktop/src/sdk/index.ts (`host.navigate`).
+ * apps/desktop/src/sdk/index.ts (`host.navigate`, `host.state`).
  */
 declare module '@hermes/plugin-sdk' {
   import type { ReactNode } from 'react';
@@ -20,9 +20,19 @@ declare module '@hermes/plugin-sdk' {
   export const PANES_AREA: 'panes';
   export const TRANSCRIPT_DIRECTIVE_AREA: 'transcript.directives';
 
+  export interface ReadonlyHostAtom<T> {
+    get(): T;
+    subscribe(listener: (value: T) => void): () => void;
+  }
+
   export const host: {
     /** Navigates the workspace to a route path, e.g. a contributed page. */
     navigate(path: string): void;
+    /** Readonly host state atoms (optional for older Desktop builds and test stubs). */
+    readonly state?: {
+      readonly profile?: ReadonlyHostAtom<string>;
+      readonly connectionId?: ReadonlyHostAtom<string | null>;
+    };
   };
 
   export interface PluginRestOptions {

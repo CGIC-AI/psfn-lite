@@ -8,9 +8,10 @@
  *
  * The id is the plugin's name everywhere: Desktop sends `ctx.rest('/x')` to
  * `/api/plugins/<id>/x`, where Hermes mounts the `psfn_lite` dashboard backend.
- * Only this module imports the SDK; the screens get `rest` and `navigate`.
+ * Only this module imports the SDK; the screens get `rest`, `navigate`, and
+ * the reactive profile scope so switching Hermes profiles refreshes every view.
  */
-import { useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import {
   PANES_AREA,
   ROUTES_AREA,
@@ -20,6 +21,7 @@ import {
   type HermesPlugin,
   type PluginContext,
   type PluginContribution,
+  type ReadonlyHostAtom,
   type RouteContribution,
   type SidebarNavContribution,
   type TranscriptDirectiveContribution,
@@ -38,8 +40,31 @@ interface PaneStore {
   readonly subscribe: (listener: () => void) => () => void;
 }
 
+function useHostAtom<T>(atom: ReadonlyHostAtom<T> | undefined, fallback: T): T {
+  return useSyncExternalStore(
+    (onChange) => (atom === undefined ? () => undefined : atom.subscribe(() => onChange())),
+    () => (atom === undefined ? fallback : atom.get()),
+    () => fallback,
+  );
+}
+
+function useScopedGarden(base: Garden): Garden {
+  const profile = useHostAtom(host.state?.profile, '');
+  const connectionId = useHostAtom(host.state?.connectionId, null);
+  const scopeKey = `${connectionId ?? ''}:${profile}`;
+  return useMemo<Garden>(
+    () => ({ ...base, profile: profile === '' ? null : profile, scopeKey }),
+    [base, profile, scopeKey],
+  );
+}
+
+function ScopedDeletionProposals({ base }: { base: Garden }) {
+  const garden = useScopedGarden(base);
+  return <DeletionProposals garden={garden} />;
+}
+
 /** The side pane is registered only while the operator keeps it open; the choice is remembered. */
-function deletionsPane(ctx: PluginContext, garden: Garden): PaneStore {
+function deletionsPane(ctx: PluginContext, base: Garden): PaneStore {
   let remove: (() => void) | null = null;
   const listeners = new Set<() => void>();
   const set = (on: boolean) => {
@@ -51,7 +76,7 @@ function deletionsPane(ctx: PluginContext, garden: Garden): PaneStore {
         data: { placement: 'right', collapsible: true },
         render: () => (
           <div style={{ padding: '8px 10px', overflow: 'auto', height: '100%', boxSizing: 'border-box' }}>
-            <DeletionProposals garden={garden} />
+            <ScopedDeletionProposals base={base} />
           </div>
         ),
       });
@@ -74,7 +99,8 @@ function deletionsPane(ctx: PluginContext, garden: Garden): PaneStore {
   };
 }
 
-function Routed({ garden, screen, pane }: { garden: Garden; screen: ScreenKey; pane: PaneStore }) {
+function Routed({ base, screen, pane }: { base: Garden; screen: ScreenKey; pane: PaneStore }) {
+  const garden = useScopedGarden(base);
   const shown = useSyncExternalStore(pane.subscribe, pane.shown);
   const toggle: PaneToggle = { shown, toggle: () => pane.set(!shown) };
   return <GardenScreen garden={garden} screen={screen} pane={toggle} />;
@@ -82,15 +108,15 @@ function Routed({ garden, screen, pane }: { garden: Garden; screen: ScreenKey; p
 
 export function gardenContributions(ctx: PluginContext): PluginContribution[] {
   const rest: Rest = (target, options) => ctx.rest(target, options);
-  const garden: Garden = { rest, navigate: (target) => host.navigate(target) };
-  const pane = deletionsPane(ctx, garden);
+  const base: Garden = { rest, navigate: (target) => host.navigate(target) };
+  const pane = deletionsPane(ctx, base);
   if (ctx.storage.get<boolean>(PANE_KEY, false)) pane.set(true);
   const routes: PluginContribution[] = SCREENS.map((screen) => ({
     id: `route-${screen.key}`,
     area: ROUTES_AREA,
     title: screen.key === 'overview' ? 'Garden' : `Garden · ${screen.title}`,
     data: { path: screen.path } satisfies RouteContribution,
-    render: () => <Routed garden={garden} screen={screen.key} pane={pane} />,
+    render: () => <Routed base={base} screen={screen.key} pane={pane} />,
   }));
   const memory: TranscriptDirectiveContribution = { name: MEMORY_DIRECTIVE, render: ({ attrs }) => <MemoryDirective rest={rest} attrs={attrs} /> };
   const layerDiff: TranscriptDirectiveContribution = { name: LAYER_DIFF_DIRECTIVE, render: ({ attrs }) => <LayerDiffDirective rest={rest} attrs={attrs} /> };

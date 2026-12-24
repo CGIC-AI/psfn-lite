@@ -17,10 +17,19 @@ export type Rest = <T>(path: string, options?: RestOptions) => Promise<T>;
 export interface Garden {
   readonly rest: Rest;
   readonly navigate: (path: string) => void;
+  /** Active Hermes profile name when running in Hermes Desktop. */
+  readonly profile?: string | null;
+  /** Scope key that changes whenever the active Hermes profile or connection changes. */
+  readonly scopeKey?: string;
 }
 
 export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export interface ExecutionMode {
+  automata: 'hosted' | 'in-core';
+  freeTime: 'hosted' | 'in-core';
 }
 
 export interface SessionRow {
@@ -45,10 +54,16 @@ export interface Turn {
 export interface SchedulerTask {
   id: string;
   name: string;
+  type?: string;
   state: string;
   intervalMs?: number;
+  runAt?: number;
   lastRunAt?: number;
+  lastFinishedAt?: number;
   lastOutcome?: string;
+  lastError?: string;
+  lastErrorAt?: number;
+  lastDeniedReason?: string;
 }
 
 export interface Reflection {
@@ -69,6 +84,7 @@ export interface Overview {
   companionId: string;
   model: { provider: string; modelId: string };
   tier: { tier: string };
+  executionMode?: ExecutionMode;
   restartRequired: boolean;
   heartbeat: { tasks: SchedulerTask[]; reflections: Reflection[] };
   openConcerns: Concern[];
@@ -220,11 +236,113 @@ export interface FocusSnapshot {
   startedAt: number;
 }
 
+export interface IntrospectionConsent {
+  status?: string;
+  enabled: boolean;
+  revision?: number;
+  reason?: string;
+  createdAt?: string;
+  allowedPublicChannelIds?: string[];
+}
+
+export interface FreeTimeConfigSummary {
+  enabled: boolean;
+  minBlockIntervalMinutes: number;
+  maxBlocksPerDay: number;
+  quietHours: { enabled: boolean; checkIntervalMs: number };
+  idle: { enabled: boolean; checkIntervalMs: number; minIdleMinutes: number };
+  maxTurns: number;
+  chooserEnabled: boolean;
+}
+
+export interface RestSilenceLane {
+  silencedUntilMs: number | null;
+  active: boolean;
+}
+
+export type RestSilences =
+  | { available: true; quietHours: RestSilenceLane; idle: RestSilenceLane }
+  | { available: false; error: string };
+
+export interface ScheduledPromptSummary {
+  id: string;
+  name: string;
+  runAt: string;
+  source: string;
+  channelId: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface IntrospectionAuditConfigSummary {
+  enabled: boolean;
+  intervalMs: number;
+  recentSessionLimit: number;
+  recentTurnLimit: number;
+  maxCandidatesPerRun: number;
+  minConfidence: number;
+}
+
+export interface BlindReviewerConfigSummary {
+  enabled: boolean;
+  intervalMs: number;
+  effectiveIntervalMs: number;
+  maxWorkers: number;
+  maxIngestPerRun: number;
+  alertMinConfidence: number;
+}
+
+export interface IntrospectionLandmark {
+  id: string;
+  turnId: string;
+  channelId: string;
+  occurredAt: string;
+  divergenceType: string;
+  observation: string;
+  confidence: number;
+  companionReflection: string;
+  consentRevision: number;
+  stableEstimatorModel: string;
+  divergenceAuditorModel: string;
+  companionReflectorModel: string;
+  createdAt: string;
+}
+
+export interface ReflectionJournalEntry {
+  id: string;
+  kind: string;
+  occurredAt: string;
+  initiatorSurface: string;
+  initiatedBy: string;
+  reason?: string;
+  templateId?: string;
+  templateName?: string;
+  executionSource?: string;
+  channelId?: string;
+  mode?: string;
+  metacognitiveFlags?: string[];
+  reflection?: string;
+}
+
 export interface InnerLife {
   focus: FocusSnapshot[];
   emotion: Emotion | null;
-  introspectionConsent: { status: string; enabled: boolean };
+  introspectionConsent: IntrospectionConsent;
   wakeWindow: { timingMode: string; source: string; timeZone: string; effective: { localTime: string } } | null;
+  executionMode?: ExecutionMode;
+  freeTime?: {
+    config: FreeTimeConfigSummary;
+    restSilences: RestSilences;
+    scheduledPrompts: { available: boolean; pending: ScheduledPromptSummary[]; error?: string };
+  };
+  introspection?: {
+    auditConfig: IntrospectionAuditConfigSummary | null;
+    blindReviewerConfig: BlindReviewerConfigSummary | null;
+    landmarks: { available: boolean; items: IntrospectionLandmark[]; error?: string };
+  };
+  reflections?: {
+    journal: { available: boolean; entries: ReflectionJournalEntry[]; error?: string };
+  };
 }
 
 export interface AutomatonClass {
@@ -236,22 +354,173 @@ export interface AutomatonClass {
 
 export interface AutomatonCoverage {
   automatonClass: string;
+  busEligibility?: string;
+  wired?: boolean;
+  busMode?: string;
+  exclusion?: string | null;
   health: string;
-  runs: { total: number; active: number; failed: number };
+  runs: { total: number; active: number; completed?: number; failed: number; cancelled?: number };
+  outcomes?: Record<string, number>;
+  failureReasons?: Record<string, number>;
+  handoffs?: {
+    usefulHandoffs: number;
+    noFindingHandoffs: number;
+    workerFindings: number;
+    lastUsefulAt?: string | null;
+    emptyStreak: number;
+  };
+  terminalizationGaps?: number;
+  degradationReasons?: string[];
 }
 
 export interface AutomatonRun {
   runId: string;
   automatonClass: string;
+  workerId?: string;
+  workerGeneration?: number;
+  taskId?: string;
   taskLabel?: string;
+  trigger?: string;
+  busEligibility?: string;
+  parentRunId?: string;
+  sourceRunId?: string;
+  sessionIds?: string[];
+  artifactCount?: number;
+  artifactCustody?: Record<string, number>;
   status: string;
+  statusReason?: string;
+  outcome?: string;
+  promotionState?: string;
+  foldState?: string;
+  createdAtMs?: number;
+  startedAtMs?: number;
+  finishedAtMs?: number;
+  retentionState?: string;
+}
+
+export interface BusHealth {
+  condition: string;
+  freshness: string;
+  observedAt?: string | null;
+  lastEventAt?: string | null;
+  indexState?: string;
+  reindexState?: string;
+  pendingIndexCount?: number;
+  oldestPendingAt?: string;
+  lastIndexFailureAt?: string;
+  degradationReasons?: string[];
+}
+
+export interface BusEvidence {
+  kind?: string;
+  label?: string;
+  summary?: string;
+  ref?: string;
+  url?: string;
+  source?: string;
+}
+
+export interface BusFinding {
+  claim: string;
+  verificationStatus: string;
+  confidence?: number;
+  evidence?: BusEvidence[];
+}
+
+export interface BusEventContext {
+  automatonClass?: string;
+  runId?: string;
+  workerId?: string;
+  taskId?: string;
+  sessionId?: string;
+}
+
+export interface BusEvent {
+  eventId: string;
+  type: string;
+  sequence: number;
+  occurredAt: string;
+  context?: BusEventContext;
+  finding?: BusFinding;
+  relation?: {
+    targetEventId: string;
+    kind: string;
+    reason: string;
+    replacement?: BusFinding;
+  };
+}
+
+export interface BusCurrentFinding {
+  eventId: string;
+  sequence: number;
+  occurredAt: string;
+  sourceEventType: string;
+  context?: BusEventContext;
+  finding: BusFinding;
+}
+
+export interface BusDisposition {
+  eventId?: string;
+  targetEventId?: string;
+  kind?: string;
+  reason?: string;
+  occurredAt?: string;
+}
+
+export interface AutomataLessonGroup {
+  groupId: string;
+  automatonClass: string;
+  promptRevision: string;
+  toolName: string;
+  failureCategory: string;
+  lessonCode: string;
+  sourceCount: number;
+  support: string;
+  evidenceQuality: string;
+  contradiction?: { present: boolean; sourceFindingIds: string[] };
+  inferenceOnly?: boolean;
+  interpretation?: string;
 }
 
 export interface Automata {
   classes: AutomatonClass[];
-  coverage: { available: boolean; classes: AutomatonCoverage[] } | null;
+  coverage: {
+    available: boolean;
+    windowStart?: string;
+    eligibleCount?: number;
+    wiredCount?: number;
+    classes: AutomatonCoverage[];
+  } | null;
   runs: AutomatonRun[];
-  bus: { available: boolean; health?: { condition: string; freshness: string }; events: BusEvent[] } | null;
+  runPage?: { offset: number; limit: number; hasMore: boolean };
+  bus: {
+    available: boolean;
+    health?: BusHealth;
+    events: BusEvent[];
+    currentFindings?: BusCurrentFinding[];
+    correctionHistory?: BusDisposition[];
+    page?: { offset: number; limit: number; hasMore: boolean };
+  } | null;
+  lessons?: {
+    available: boolean;
+    condition: string;
+    degradationReason?: string;
+    groups: AutomataLessonGroup[];
+    hasMore: boolean;
+    sourceFindingCount: number;
+  };
+}
+
+export interface AutomataQuery {
+  readonly classId?: string | null;
+  readonly status?: string | null;
+  readonly limit?: number;
+  readonly runOffset?: number;
+  readonly busRunId?: string | null;
+  readonly busClassId?: string | null;
+  readonly verificationStatus?: string | null;
+  readonly busLimit?: number;
+  readonly busOffset?: number;
 }
 
 export const CONCERN_STATUSES = ['candidate', 'active', 'watching', 'deferred', 'blocked', 'resolved', 'dismissed', 'suppressed'] as const;
@@ -281,13 +550,6 @@ export interface TurnDetail {
   turn: SessionTurn;
 }
 
-export interface BusEvent {
-  eventId: string;
-  type: string;
-  sequence: number;
-  occurredAt: string;
-}
-
 export const TIERS = ['nursery', 'apprentice', 'autonomous', 'custom'] as const;
 
 export interface Settings {
@@ -304,6 +566,25 @@ export interface SettingsSaved {
 export const MEMORY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A prompt layer id: a plain path segment. */
 export const LAYER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+
+function automataPath(query: string | null | AutomataQuery): string {
+  if (query === null || typeof query === 'string') {
+    return `/api/admin/automata?limit=20&busLimit=20${query === null ? '' : `&busRunId=${encodeURIComponent(query)}`}`;
+  }
+  const params = new URLSearchParams();
+  params.set('limit', String(query.limit ?? 20));
+  params.set('busLimit', String(query.busLimit ?? 20));
+  if (query.runOffset !== undefined && query.runOffset > 0) params.set('runOffset', String(query.runOffset));
+  if (query.busOffset !== undefined && query.busOffset > 0) params.set('busOffset', String(query.busOffset));
+  if (query.classId !== undefined && query.classId !== null && query.classId !== '') params.set('classId', query.classId);
+  if (query.status !== undefined && query.status !== null && query.status !== '') params.set('status', query.status);
+  if (query.busRunId !== undefined && query.busRunId !== null && query.busRunId !== '') params.set('busRunId', query.busRunId);
+  if (query.busClassId !== undefined && query.busClassId !== null && query.busClassId !== '') params.set('busClassId', query.busClassId);
+  if (query.verificationStatus !== undefined && query.verificationStatus !== null && query.verificationStatus !== '') {
+    params.set('verificationStatus', query.verificationStatus);
+  }
+  return `/api/admin/automata?${params.toString()}`;
+}
 
 export const path = {
   overview: '/api/lite/overview',
@@ -335,9 +616,9 @@ export const path = {
   resolveConcern: (id: string) => `/api/admin/concerns/${encodeURIComponent(id)}/resolve`,
   transitionConcern: (id: string) => `/api/admin/concerns/${encodeURIComponent(id)}/transition`,
   innerLife: '/api/lite/inner-life',
-  /** Runs, the bus and its inspection (`busRunId` narrows the bus to one run), as the donor automata route serves them. */
   schedule: '/api/admin/scheduler',
-  automata: (busRunId: string | null) => `/api/admin/automata?limit=20&busLimit=20${busRunId === null ? '' : `&busRunId=${encodeURIComponent(busRunId)}`}`,
+  /** Runs, the bus and its inspection (filterable by class, status, pagination and bus scope). */
+  automata: automataPath,
   settings: '/api/lite/settings',
   tier: '/api/lite/settings/tier',
   scheduler: '/api/lite/settings/scheduler',
