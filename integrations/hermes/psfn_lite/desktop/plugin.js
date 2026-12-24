@@ -61,8 +61,10 @@ var path = {
   graphProposals: "/api/admin/graph-proposals",
   decideGraphProposal: (id, decision) => `/api/admin/graph-proposals/${encodeURIComponent(id)}/${decision}`,
   sessions: "/api/admin/sessions",
-  sessionMessages: (conversationKey) => `/api/admin/sessions/${encodeURIComponent(conversationKey)}?limit=50`,
-  sessionTurn: (conversationKey, turnId) => `/api/admin/sessions/${encodeURIComponent(conversationKey)}/turns/${encodeURIComponent(turnId)}`,
+  sessionMessages: (conversationKey) => `/api/lite/sessions/${encodeURIComponent(conversationKey)}?limit=50`,
+  sessionMessagesLegacy: (conversationKey) => `/api/admin/sessions/${encodeURIComponent(conversationKey)}?limit=50&includeTurns=false`,
+  sessionTurn: (conversationKey, turnId) => `/api/lite/sessions/${encodeURIComponent(conversationKey)}/turns/${encodeURIComponent(turnId)}`,
+  sessionTurnLegacy: (conversationKey, turnId) => `/api/admin/sessions/${encodeURIComponent(conversationKey)}/turns/${encodeURIComponent(turnId)}`,
   concerns: "/api/admin/concerns",
   resolveConcern: (id) => `/api/admin/concerns/${encodeURIComponent(id)}/resolve`,
   transitionConcern: (id) => `/api/admin/concerns/${encodeURIComponent(id)}/transition`,
@@ -1938,6 +1940,9 @@ function AutomataScreen({ garden }) {
 // integrations/hermes/desktop/src/conversation.tsx
 import { useState as useState3 } from "react";
 import { Fragment as Fragment3, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+function isMissingLiteRoute(error) {
+  return error !== null && (error.startsWith("404 ") || error.includes("404 not found"));
+}
 function TurnList({ turns }) {
   if (turns.length === 0) return /* @__PURE__ */ jsx4(Empty, { what: "turns" });
   return /* @__PURE__ */ jsx4(Fragment3, { children: turns.map((turn, index) => /* @__PURE__ */ jsxs4(Card, { accent: turn.role === "assistant" ? "ok" : "muted", children: [
@@ -1949,7 +1954,13 @@ function TurnList({ turns }) {
   ] }, `${turn.timestamp}-${index}`)) });
 }
 function TurnDetailView({ garden, conversationKey, turnId }) {
-  const detail = useLoad(garden.rest, path.sessionTurn(conversationKey, turnId), garden.scopeKey);
+  const primary = useLoad(garden.rest, path.sessionTurn(conversationKey, turnId), garden.scopeKey);
+  const fallback = useLoad(
+    garden.rest,
+    isMissingLiteRoute(primary.error) ? path.sessionTurnLegacy(conversationKey, turnId) : null,
+    garden.scopeKey
+  );
+  const detail = isMissingLiteRoute(primary.error) ? fallback : primary;
   return /* @__PURE__ */ jsx4("div", { className: "g-detail-well", children: /* @__PURE__ */ jsx4(Show, { loaded: detail, children: ({ turn }) => /* @__PURE__ */ jsx4(Facts, { rows: [
     ["Status", /* @__PURE__ */ jsx4(Badge, { tone: statusTone(turn.record.status), children: turn.record.status })],
     ["Prompt", /* @__PURE__ */ jsx4(Mono, { children: [turn.record.versionPointers?.model, turn.record.versionPointers?.promptMode, turn.record.versionPointers?.promptHash].filter((v) => v !== void 0).join(" · ") || "—" })],
@@ -1959,7 +1970,13 @@ function TurnDetailView({ garden, conversationKey, turnId }) {
   ] }) }) });
 }
 function Conversation({ garden, conversationKey }) {
-  const messages = useLoad(garden.rest, path.sessionMessages(conversationKey), garden.scopeKey);
+  const primary = useLoad(garden.rest, path.sessionMessages(conversationKey), garden.scopeKey);
+  const fallback = useLoad(
+    garden.rest,
+    isMissingLiteRoute(primary.error) ? path.sessionMessagesLegacy(conversationKey) : null,
+    garden.scopeKey
+  );
+  const messages = isMissingLiteRoute(primary.error) ? fallback : primary;
   const [turnId, setTurnId] = useState3(null);
   return /* @__PURE__ */ jsx4("div", { style: { marginTop: 12 }, children: /* @__PURE__ */ jsx4(Show, { loaded: messages, children: (m) => /* @__PURE__ */ jsxs4(Fragment3, { children: [
     /* @__PURE__ */ jsx4(Section, { title: "Turns", kicker: "Recorded provenance", children: m.turns.length === 0 ? /* @__PURE__ */ jsx4(Empty, { what: "recorded turns" }) : m.turns.map(({ record }) => {

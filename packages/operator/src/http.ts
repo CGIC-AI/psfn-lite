@@ -165,7 +165,7 @@ async function serve(req: IncomingMessage, res: ServerResponse, context: ServeCo
         }
       }
     }
-    const answer = await lite.route.handle({ principal, params: lite.params, body });
+    const answer = await lite.route.handle({ principal, params: lite.params, query: url.searchParams, body });
     if (answer.ok) return reply(res, 200, answer.value);
     if (answer.error.kind === 'unavailable') options.onError({ route, principal, error: answer.error });
     return reply(res, STATUS[answer.error.kind], { error: publicError(answer.error) });
