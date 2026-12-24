@@ -9,36 +9,45 @@
  */
 import { LAYER_ID, MEMORY_ID, path, type LayerDiff, type MemoryDetail, type Rest } from './api.ts';
 import { lineDiff } from './diff.ts';
-import { Card, Muted, Show, useLoad, when } from './ui.tsx';
+import { readThemeMode, useGardenStyles } from './theme.ts';
+import { Badge, Card, Muted, Show, memoryTypeTone, useLoad, when } from './ui.tsx';
 
 export const MEMORY_DIRECTIVE = 'garden-memory';
 export const LAYER_DIFF_DIRECTIVE = 'garden-layer-diff';
 
-const lineStyle = {
-  same: {},
-  added: { background: 'var(--ui-diff-added, rgba(46,160,67,0.18))' },
-  removed: { background: 'var(--ui-diff-removed, rgba(248,81,73,0.18))', textDecoration: 'line-through' },
+const lineClass = {
+  same: 'g-diff-line',
+  added: 'g-diff-line g-diff-line--added',
+  removed: 'g-diff-line g-diff-line--removed',
 } as const;
 const mark = { same: ' ', added: '+', removed: '−' } as const;
 
 export function MemoryDirective({ rest, attrs }: { rest: Rest; attrs: Readonly<Record<string, string>> }) {
+  useGardenStyles();
   const id = attrs['id'] ?? '';
   const valid = MEMORY_ID.test(id);
   const detail = useLoad<MemoryDetail>(rest, valid ? path.memory(id) : null);
+  const mode = readThemeMode();
   if (!valid) return <Muted>(a memory card without a valid memory id)</Muted>;
   return (
-    <Show loaded={detail}>
-      {({ memory }) => (
-        <Card label={`memory ${memory.id}`}>
-          <div style={{ whiteSpace: 'pre-wrap' }}>{memory.text}</div>
-          <Muted>{memory.type} · {memory.sensitivity} · importance {memory.importance} · {when(memory.extractedAt)}</Muted>
-        </Card>
-      )}
-    </Show>
+    <div className="psfn-garden g-inline-card" data-garden-mode={mode}>
+      <Show loaded={detail}>
+        {({ memory }) => (
+          <Card label={`memory ${memory.id}`} accent={memoryTypeTone(memory.type)}>
+            <div className="g-prose">{memory.text}</div>
+            <div style={{ marginTop: 8 }}>
+              <Badge tone={memoryTypeTone(memory.type)}>{memory.type}</Badge>
+              <Muted>{memory.sensitivity} · importance {memory.importance} · {when(memory.extractedAt)}</Muted>
+            </div>
+          </Card>
+        )}
+      </Show>
+    </div>
   );
 }
 
 export function LayerDiffView({ rest, layerId }: { rest: Rest; layerId: string }) {
+  useGardenStyles();
   const diff = useLoad<LayerDiff>(rest, path.layerDiff(layerId));
   // The route answers 404 with "Prompt layer not found or no previous version" for a layer never changed.
   if (diff.error !== null) return <Muted>No change to show: {diff.error}</Muted>;
@@ -47,9 +56,9 @@ export function LayerDiffView({ rest, layerId }: { rest: Rest; layerId: string }
       {(d) => {
         const lines = lineDiff(d.oldContent, d.newContent);
         return (
-          <pre aria-label={`layer ${layerId} change`} style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono, monospace)', fontSize: '0.8rem', margin: '6px 0' }}>
+          <pre aria-label={`layer ${layerId} change`} className="g-diff">
             {lines.map((line, index) => (
-              <div key={index} data-diff={line.kind} style={lineStyle[line.kind]}>{mark[line.kind]} {line.text}</div>
+              <div key={index} data-diff={line.kind} className={lineClass[line.kind]}>{mark[line.kind]} {line.text}</div>
             ))}
           </pre>
         );
@@ -59,7 +68,13 @@ export function LayerDiffView({ rest, layerId }: { rest: Rest; layerId: string }
 }
 
 export function LayerDiffDirective({ rest, attrs }: { rest: Rest; attrs: Readonly<Record<string, string>> }) {
+  useGardenStyles();
   const layerId = attrs['layer'] ?? '';
+  const mode = readThemeMode();
   if (!LAYER_ID.test(layerId)) return <Muted>(a layer change without a valid layer id)</Muted>;
-  return <LayerDiffView rest={rest} layerId={layerId} />;
+  return (
+    <div className="psfn-garden g-inline-card" data-garden-mode={mode}>
+      <LayerDiffView rest={rest} layerId={layerId} />
+    </div>
+  );
 }

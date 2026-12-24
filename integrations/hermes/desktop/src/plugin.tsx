@@ -29,6 +29,7 @@ import {
 import type { Garden, Rest } from './api.ts';
 import { LAYER_DIFF_DIRECTIVE, LayerDiffDirective, MEMORY_DIRECTIVE, MemoryDirective } from './directives.tsx';
 import { DeletionProposals, GardenScreen, type PaneToggle } from './screens.tsx';
+import { readThemeMode, useGardenStyles } from './theme.ts';
 import { SCREENS, type ScreenKey } from './ui.tsx';
 
 export const PLUGIN_ID = 'psfn_lite';
@@ -59,8 +60,16 @@ function useScopedGarden(base: Garden): Garden {
 }
 
 function ScopedDeletionProposals({ base }: { base: Garden }) {
+  useGardenStyles();
   const garden = useScopedGarden(base);
-  return <DeletionProposals garden={garden} />;
+  const mode = readThemeMode();
+  return (
+    <div className="psfn-garden g-pane" data-garden-mode={mode}>
+      <div className="g-kicker">Garden · The Roots</div>
+      <h2 className="g-section-title" style={{ marginBottom: 10 }}>Memory deletions</h2>
+      <DeletionProposals garden={garden} />
+    </div>
+  );
 }
 
 /** The side pane is registered only while the operator keeps it open; the choice is remembered. */
@@ -74,11 +83,7 @@ function deletionsPane(ctx: PluginContext, base: Garden): PaneStore {
         area: PANES_AREA,
         title: 'Memory deletions',
         data: { placement: 'right', collapsible: true },
-        render: () => (
-          <div style={{ padding: '8px 10px', overflow: 'auto', height: '100%', boxSizing: 'border-box' }}>
-            <ScopedDeletionProposals base={base} />
-          </div>
-        ),
+        render: () => <ScopedDeletionProposals base={base} />,
       });
     } else if (!on && remove !== null) {
       remove();

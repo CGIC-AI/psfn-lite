@@ -704,6 +704,45 @@ describe('the Garden screens', () => {
     await click(button(page, 'Refresh'));
     expect(page.textContent).toContain('lumen-pass-2');
   });
+
+  it('mounts the scoped Garden stylesheet, cycles theme mode, and hints on unbound-profile 404s', async () => {
+    globalThis.localStorage.removeItem('psfn_lite.garden.themeMode');
+    const { garden } = stubRest({
+      'GET /api/lite/overview': {
+        companionId: 'c1',
+        model: { provider: 'deepseek', modelId: 'deepseek-chat' },
+        tier: { tier: 'autonomous' },
+        restartRequired: false,
+        heartbeat: { tasks: [], reflections: [] },
+        openConcerns: [],
+        latestSession: null,
+        recentTurns: [],
+        focus: [],
+        emotion: null,
+      },
+    });
+    const page = await render(createElement(GardenScreen, { garden, screen: 'overview' }));
+    const styleEl = document.getElementById('psfn-garden-styles');
+    expect(styleEl?.textContent).toContain('#faf8f3');
+    expect(styleEl?.textContent).toContain('--g-gold-600');
+    expect(page.textContent).toContain('Garden · The Trunk');
+
+    const rootEl = page.querySelector('[data-garden-screen="overview"]') as HTMLElement;
+    expect(rootEl.getAttribute('data-garden-mode')).toBe('auto');
+    await click(button(page, 'Theme: Auto'));
+    expect(rootEl.getAttribute('data-garden-mode')).toBe('light');
+    await click(button(page, 'Theme: Parchment'));
+    expect(rootEl.getAttribute('data-garden-mode')).toBe('dark');
+    await click(button(page, 'Theme: Dusk'));
+    expect(rootEl.getAttribute('data-garden-mode')).toBe('auto');
+
+    const missing = stubRest({});
+    const errPage = await render(createElement(GardenScreen, { garden: missing.garden, screen: 'overview' }));
+    expect([...errPage.querySelectorAll('[role="alert"]')].map((el) => el.textContent)).toEqual([
+      '404 not a Garden route: GET /api/lite/overview',
+    ]);
+    expect(errPage.textContent).toContain('Switch to a companion profile backed by PSFN Lite');
+  });
 });
 
 describe('the transcript directives', () => {

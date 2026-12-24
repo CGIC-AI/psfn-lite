@@ -38,12 +38,12 @@ import {
   Facts,
   Failure,
   FilterBar,
+  Mono,
   Muted,
   Section,
   Show,
   StatGrid,
   clip,
-  controlStyle,
   duration,
   intervalLabel,
   statusTone,
@@ -57,6 +57,11 @@ type InnerTab = 'all' | 'free-time' | 'introspection' | 'schedules' | 'concerns'
 type ScheduleFilter = 'all' | 'failed' | 'inner' | 'active';
 
 const pad = (n: number) => n.toFixed(2);
+
+function pct(value: number): string {
+  const clamped = Math.max(0, Math.min(1, (value + 1) / 2));
+  return `${Math.round(clamped * 100)}%`;
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -121,34 +126,66 @@ function fallbackBlindReviewerConfig(scheduler: Record<string, unknown> | undefi
 export function EmotionFacts({ emotion }: { emotion: Emotion | null }) {
   if (emotion === null) return <Empty what="emotion state" />;
   return (
-    <Facts rows={[
-      ['Now', `valence ${pad(emotion.vad.valence)}, arousal ${pad(emotion.vad.arousal)}, dominance ${pad(emotion.vad.dominance)}`],
-      ['Mood', `valence ${pad(emotion.mood.valence)}, arousal ${pad(emotion.mood.arousal)}, dominance ${pad(emotion.mood.dominance)}`],
-      ['Feeling', Object.entries(emotion.discrete).map(([name, value]) => `${name} ${pad(value)}`).join(', ') || '—'],
-      ['Confidence', pad(emotion.confidence)],
-    ]} />
+    <>
+      <div style={{ marginBottom: 10 }}>
+        <div className="g-meter-row">
+          <Muted>Valence</Muted>
+          <div className="g-meter-track"><div className="g-meter-fill g-meter-fill--moss" style={{ width: pct(emotion.vad.valence) }} /></div>
+          <Mono>{pad(emotion.vad.valence)}</Mono>
+        </div>
+        <div className="g-meter-row">
+          <Muted>Arousal</Muted>
+          <div className="g-meter-track"><div className="g-meter-fill g-meter-fill--petal" style={{ width: pct(emotion.vad.arousal) }} /></div>
+          <Mono>{pad(emotion.vad.arousal)}</Mono>
+        </div>
+        <div className="g-meter-row">
+          <Muted>Dominance</Muted>
+          <div className="g-meter-track"><div className="g-meter-fill" style={{ width: pct(emotion.vad.dominance) }} /></div>
+          <Mono>{pad(emotion.vad.dominance)}</Mono>
+        </div>
+      </div>
+      <Facts rows={[
+        ['Now', `valence ${pad(emotion.vad.valence)}, arousal ${pad(emotion.vad.arousal)}, dominance ${pad(emotion.vad.dominance)}`],
+        ['Mood', `valence ${pad(emotion.mood.valence)}, arousal ${pad(emotion.mood.arousal)}, dominance ${pad(emotion.mood.dominance)}`],
+        ['Feeling', Object.entries(emotion.discrete).map(([name, value]) => `${name} ${pad(value)}`).join(', ') || '—'],
+        ['Confidence', pad(emotion.confidence)],
+      ]} />
+    </>
   );
 }
 
 export function FocusList({ focus }: { focus: readonly FocusSnapshot[] }) {
   if (focus.length === 0) return <Empty what="focus sessions" />;
-  return <ul>{focus.map((f) => <li key={f.focusId}>{f.scope} <Muted>· since {when(f.startedAt)}</Muted></li>)}</ul>;
+  return (
+    <ul className="g-list">
+      {focus.map((f) => (
+        <li key={f.focusId}>
+          <strong>{f.scope}</strong> <Muted>· since {when(f.startedAt)}</Muted>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function ConcernRow({ garden, concern, onChanged }: { garden: Garden; concern: Concern; onChanged: () => void }) {
   const write = useWrite(garden.rest);
   const [status, setStatus] = useState(concern.status);
+  const accent = concern.status === 'resolved' ? 'ok' : concern.priority === 'high' ? 'danger' : 'warn';
   return (
-    <Card label={`concern ${concern.id}`}>
-      <div>{concern.text}</div>
-      <Muted>{concern.priority} · {concern.status} · {concern.createdAt}</Muted>
+    <Card label={`concern ${concern.id}`} accent={accent}>
+      <div className="g-prose">{concern.text}</div>
+      <div style={{ marginTop: 8 }}>
+        <Badge tone={concern.priority === 'high' ? 'danger' : 'warn'}>{concern.priority}</Badge>
+        <Badge tone={statusTone(concern.status)}>{concern.status}</Badge>
+        <Muted>{concern.createdAt}</Muted>
+      </div>
       <Failure error={write.error} />
-      <div style={{ marginTop: 4 }}>
-        <button type="button" style={controlStyle} disabled={write.busy || concern.status === 'resolved'} onClick={() => write.run(path.resolveConcern(concern.id), { method: 'POST', body: {} }, onChanged)}>Resolve</button>{' '}
-        <select aria-label={`status of ${concern.id}`} style={controlStyle} value={status} onChange={(e) => setStatus(e.target.value)}>
+      <div className="g-card-actions">
+        <button type="button" className="g-btn g-btn--positive" disabled={write.busy || concern.status === 'resolved'} onClick={() => write.run(path.resolveConcern(concern.id), { method: 'POST', body: {} }, onChanged)}>Resolve</button>
+        <select aria-label={`status of ${concern.id}`} className="g-select" value={status} onChange={(e) => setStatus(e.target.value)}>
           {CONCERN_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>{' '}
-        <button type="button" style={controlStyle} disabled={write.busy || status === concern.status} onClick={() => write.run(path.transitionConcern(concern.id), { method: 'POST', body: { status } }, onChanged)}>Move</button>
+        </select>
+        <button type="button" className="g-btn" disabled={write.busy || status === concern.status} onClick={() => write.run(path.transitionConcern(concern.id), { method: 'POST', body: { status } }, onChanged)}>Move</button>
       </div>
     </Card>
   );
@@ -160,26 +197,37 @@ function TaskRow({ task }: { task: SchedulerTask }) {
     : task.runAt !== undefined
       ? `run at ${when(task.runAt)}`
       : task.type ?? '';
+  const hasError = task.lastError !== undefined && task.lastError !== '';
+  const accent = hasError || task.lastOutcome === 'failed' ? 'danger' : statusTone(task.state);
   return (
-    <Card label={`task ${task.id}`}>
-      <div>
-        <strong>{task.name}</strong>{' '}
-        <Badge tone={statusTone(task.state)}>{task.state}</Badge>
-        {task.lastOutcome !== undefined && <Badge tone={statusTone(task.lastOutcome)}>{task.lastOutcome}</Badge>}
-        <Muted>{task.id}</Muted>
+    <Card label={`task ${task.id}`} accent={accent}>
+      <div className="g-card-header">
+        <div className="g-card-title">
+          <strong>{task.name}</strong>
+          <Badge tone={statusTone(task.state)}>{task.state}</Badge>
+          {task.lastOutcome !== undefined && <Badge tone={statusTone(task.lastOutcome)}>{task.lastOutcome}</Badge>}
+        </div>
+        <Mono>{task.id}</Mono>
       </div>
-      <div style={{ marginTop: 2 }}>
+      <div style={{ marginTop: 6 }}>
         <Muted>
           {cadenceText === '' ? '' : `${cadenceText} · `}
           last run {when(task.lastRunAt)}
           {task.lastFinishedAt === undefined ? '' : ` · finished ${when(task.lastFinishedAt)} (${duration(task.lastRunAt, task.lastFinishedAt)})`}
         </Muted>
       </div>
-      {task.lastError !== undefined && task.lastError !== '' && (
-        <div style={{ marginTop: 4 }}><Badge tone="danger">error</Badge><span>{task.lastError}</span> <Muted>{when(task.lastErrorAt)}</Muted></div>
+      {hasError && (
+        <div style={{ marginTop: 8 }}>
+          <Badge tone="danger">error</Badge>
+          <span>{task.lastError}</span>{' '}
+          <Muted>{when(task.lastErrorAt)}</Muted>
+        </div>
       )}
       {task.lastDeniedReason !== undefined && task.lastDeniedReason !== '' && (
-        <div style={{ marginTop: 4 }}><Badge tone="warn">denied</Badge><span>{task.lastDeniedReason}</span></div>
+        <div style={{ marginTop: 6 }}>
+          <Badge tone="warn">denied</Badge>
+          <span>{task.lastDeniedReason}</span>
+        </div>
       )}
     </Card>
   );
@@ -187,10 +235,12 @@ function TaskRow({ task }: { task: SchedulerTask }) {
 
 function AutomatonRunSummarySection({
   title,
+  kicker,
   automatonClass,
   garden,
 }: {
   title: string;
+  kicker: string;
   automatonClass: string;
   garden: Garden;
 }) {
@@ -199,35 +249,49 @@ function AutomatonRunSummarySection({
     path.automata({ classId: automatonClass, limit: 10, busLimit: 5, busClassId: automatonClass }),
     garden.scopeKey,
   );
-  if (runs.error !== null) return <Section title={title}><Muted>Not available from backend ({runs.error}).</Muted></Section>;
-  if (runs.data === null) return <Section title={title}><Muted>Loading…</Muted></Section>;
+  if (runs.error !== null) return <Section title={title} kicker={kicker}><Muted>Not available from backend ({runs.error}).</Muted></Section>;
+  if (runs.data === null) {
+    return (
+      <Section title={title} kicker={kicker}>
+        <div className="g-loading">
+          <span className="g-loading-dot" aria-hidden="true" />
+          <span>Loading…</span>
+        </div>
+      </Section>
+    );
+  }
   const cov = runs.data.coverage?.classes.find((c) => c.automatonClass === automatonClass);
   const failures = cov?.failureReasons === undefined ? '' : Object.entries(cov.failureReasons).map(([k, v]) => `${k}: ${v}`).join(', ');
   return (
-    <Section title={title}>
+    <Section
+      title={title}
+      kicker={kicker}
+      right={<button type="button" className="g-btn" onClick={() => garden.navigate('/garden-automata')}>Open full Automata audit</button>}
+    >
       {cov !== undefined && (
-        <p>
-          <Badge tone={statusTone(cov.health)}>{cov.health}</Badge>
-          <Muted>
-            window: {cov.runs.total} total, {cov.runs.completed ?? 0} completed, {cov.runs.failed} failed, {cov.runs.active} active
-            {failures === '' ? '' : ` · failures: ${failures}`}
-          </Muted>
-        </p>
+        <Card accent={statusTone(cov.health)}>
+          <div className="g-card-title">
+            <Badge tone={statusTone(cov.health)}>{cov.health}</Badge>
+            <Muted>
+              window: {cov.runs.total} total, {cov.runs.completed ?? 0} completed, {cov.runs.failed} failed, {cov.runs.active} active
+              {failures === '' ? '' : ` · failures: ${failures}`}
+            </Muted>
+          </div>
+        </Card>
       )}
       {runs.data.runs.length === 0 ? <Empty what={`${automatonClass} runs`} /> : runs.data.runs.map((run) => (
-        <Card key={run.runId} label={`audit run ${run.runId}`}>
-          <div>
-            <strong>{run.taskLabel ?? run.automatonClass}</strong>{' '}
-            <Badge tone={statusTone(run.status)}>{run.status}</Badge>
-            {run.outcome !== undefined && <Badge tone="info">{run.outcome}</Badge>}
+        <Card key={run.runId} label={`audit run ${run.runId}`} accent={statusTone(run.status)}>
+          <div className="g-card-header">
+            <div className="g-card-title">
+              <strong>{run.taskLabel ?? run.automatonClass}</strong>
+              <Badge tone={statusTone(run.status)}>{run.status}</Badge>
+              {run.outcome !== undefined && <Badge tone="info">{run.outcome}</Badge>}
+            </div>
             <Muted>{when(run.startedAtMs ?? run.createdAtMs)} ({duration(run.startedAtMs ?? run.createdAtMs, run.finishedAtMs)})</Muted>
           </div>
-          {run.statusReason !== undefined && <Muted>reason: {run.statusReason}</Muted>}
+          {run.statusReason !== undefined && <div style={{ marginTop: 4 }}><Muted>reason: <Mono>{run.statusReason}</Mono></Muted></div>}
         </Card>
       ))}
-      <p>
-        <button type="button" style={controlStyle} onClick={() => garden.navigate('/garden-automata')}>Open full Automata audit</button>
-      </p>
     </Section>
   );
 }
@@ -236,7 +300,14 @@ function FreeTimeSessions({ garden }: { garden: Garden }) {
   const sessions = useLoad<SessionList>(garden.rest, path.sessions, garden.scopeKey);
   const [openKey, setOpenKey] = useState<string | null>(null);
   if (sessions.error !== null) return <Muted>Sessions unavailable ({sessions.error}).</Muted>;
-  if (sessions.data === null) return <Muted>Loading…</Muted>;
+  if (sessions.data === null) {
+    return (
+      <div className="g-loading">
+        <span className="g-loading-dot" aria-hidden="true" />
+        <span>Loading…</span>
+      </div>
+    );
+  }
   const ftSessions = sessions.data.channels
     .filter((row) => row.channelId.includes('free-time') || row.channelId.includes('reflection'))
     .slice()
@@ -244,15 +315,20 @@ function FreeTimeSessions({ garden }: { garden: Garden }) {
   if (ftSessions.length === 0) return <Empty what="free-time or reflection sessions" />;
   return (
     <>
-      {ftSessions.map((row) => (
-        <Card key={row.sessionId} label={`free-time session ${row.channelId}`}>
-          <button type="button" style={controlStyle} onClick={() => setOpenKey(openKey === row.channelId ? null : row.channelId)}>
-            {row.channelId}
-          </button>{' '}
-          <Muted>{row.messageCount} messages · last activity {when(row.lastActivityAt)}</Muted>
-          {openKey === row.channelId && <Conversation garden={garden} conversationKey={row.channelId} />}
-        </Card>
-      ))}
+      {ftSessions.map((row) => {
+        const isOpen = openKey === row.channelId;
+        return (
+          <Card key={row.sessionId} label={`free-time session ${row.channelId}`} accent="info" selected={isOpen} interactive>
+            <div className="g-card-header">
+              <button type="button" className={isOpen ? 'g-btn g-btn--primary' : 'g-btn'} onClick={() => setOpenKey(isOpen ? null : row.channelId)}>
+                {row.channelId}
+              </button>
+              <Muted>{row.messageCount} messages · last activity {when(row.lastActivityAt)}</Muted>
+            </div>
+            {isOpen && <Conversation garden={garden} conversationKey={row.channelId} />}
+          </Card>
+        );
+      })}
     </>
   );
 }
@@ -319,68 +395,80 @@ export function InnerLifeScreen({ garden }: { garden: Garden }) {
 
       {showFreeTime && (
         <>
-          <Section title="Free time configuration & rest silences">
+          <Section title="Free time configuration & rest silences" kicker="Autonomous wandering">
             <Show loaded={inner}>
-              {(i) => (
-                <>
-                  {ftConfig === null ? (
-                    <Empty what="free-time settings" />
-                  ) : (
-                    <Facts rows={[
-                      ['Enabled', <Badge tone={ftConfig.enabled ? 'ok' : 'muted'}>{ftConfig.enabled ? 'enabled' : 'disabled'}</Badge>],
-                      ['Execution lane', <Badge tone={statusTone(i.executionMode?.freeTime ?? 'in-core')}>{i.executionMode?.freeTime ?? 'in-core'}</Badge>],
-                      ['Chooser', <Badge tone={ftConfig.chooserEnabled ? 'ok' : 'muted'}>{ftConfig.chooserEnabled ? 'enabled' : 'disabled'}</Badge>],
-                      ['Quiet hours lane', `${ftConfig.quietHours.enabled ? 'on' : 'off'} · check every ${intervalLabel(ftConfig.quietHours.checkIntervalMs)}`],
-                      ['Idle lane', `${ftConfig.idle.enabled ? 'on' : 'off'} · min idle ${ftConfig.idle.minIdleMinutes} min · check every ${intervalLabel(ftConfig.idle.checkIntervalMs)}`],
-                      ['Pacing & budget', `min ${ftConfig.minBlockIntervalMinutes} min between blocks · max ${ftConfig.maxBlocksPerDay}/day · max ${ftConfig.maxTurns} turns/block`],
-                    ]} />
-                  )}
-                  <div style={{ marginTop: 8 }}>
-                    {i.freeTime === undefined ? (
-                      <Muted>Rest-silence state and pending scheduled prompts require the updated Lite Garden backend.</Muted>
-                    ) : !i.freeTime.restSilences.available ? (
-                      <Failure error={`Rest-silence store unavailable: ${i.freeTime.restSilences.error}`} />
+              {(i) => {
+                const rest = i.freeTime?.restSilences;
+                const anySilenceActive = rest?.available === true && (rest.quietHours.active || rest.idle.active);
+                return (
+                  <>
+                    {ftConfig === null ? (
+                      <Empty what="free-time settings" />
                     ) : (
-                      <Facts rows={[
-                        ['Quiet-hours rest silence', i.freeTime.restSilences.quietHours.silencedUntilMs === null
-                          ? 'none'
-                          : <><Badge tone={i.freeTime.restSilences.quietHours.active ? 'warn' : 'muted'}>{i.freeTime.restSilences.quietHours.active ? 'active' : 'expired'}</Badge> until {when(i.freeTime.restSilences.quietHours.silencedUntilMs)}</>],
-                        ['Idle rest silence', i.freeTime.restSilences.idle.silencedUntilMs === null
-                          ? 'none'
-                          : <><Badge tone={i.freeTime.restSilences.idle.active ? 'warn' : 'muted'}>{i.freeTime.restSilences.idle.active ? 'active' : 'expired'}</Badge> until {when(i.freeTime.restSilences.idle.silencedUntilMs)}</>],
-                      ]} />
+                      <Card accent={!ftConfig.enabled ? 'muted' : anySilenceActive ? 'warn' : 'ok'}>
+                        <Facts rows={[
+                          ['Enabled', <Badge tone={ftConfig.enabled ? 'ok' : 'muted'}>{ftConfig.enabled ? 'enabled' : 'disabled'}</Badge>],
+                          ['Execution lane', <Badge tone={statusTone(i.executionMode?.freeTime ?? 'in-core')}>{i.executionMode?.freeTime ?? 'in-core'}</Badge>],
+                          ['Chooser', <Badge tone={ftConfig.chooserEnabled ? 'ok' : 'muted'}>{ftConfig.chooserEnabled ? 'enabled' : 'disabled'}</Badge>],
+                          ['Quiet hours lane', `${ftConfig.quietHours.enabled ? 'on' : 'off'} · check every ${intervalLabel(ftConfig.quietHours.checkIntervalMs)}`],
+                          ['Idle lane', `${ftConfig.idle.enabled ? 'on' : 'off'} · min idle ${ftConfig.idle.minIdleMinutes} min · check every ${intervalLabel(ftConfig.idle.checkIntervalMs)}`],
+                          ['Pacing & budget', `min ${ftConfig.minBlockIntervalMinutes} min between blocks · max ${ftConfig.maxBlocksPerDay}/day · max ${ftConfig.maxTurns} turns/block`],
+                        ]} />
+                        <div className="g-detail-well">
+                          {i.freeTime === undefined ? (
+                            <Muted>Rest-silence state and pending scheduled prompts require the updated Lite Garden backend.</Muted>
+                          ) : !i.freeTime.restSilences.available ? (
+                            <Failure error={`Rest-silence store unavailable: ${i.freeTime.restSilences.error}`} />
+                          ) : (
+                            <Facts rows={[
+                              ['Quiet-hours rest silence', i.freeTime.restSilences.quietHours.silencedUntilMs === null
+                                ? 'none'
+                                : <><Badge tone={i.freeTime.restSilences.quietHours.active ? 'warn' : 'muted'}>{i.freeTime.restSilences.quietHours.active ? 'active' : 'expired'}</Badge> until {when(i.freeTime.restSilences.quietHours.silencedUntilMs)}</>],
+                              ['Idle rest silence', i.freeTime.restSilences.idle.silencedUntilMs === null
+                                ? 'none'
+                                : <><Badge tone={i.freeTime.restSilences.idle.active ? 'warn' : 'muted'}>{i.freeTime.restSilences.idle.active ? 'active' : 'expired'}</Badge> until {when(i.freeTime.restSilences.idle.silencedUntilMs)}</>],
+                            ]} />
+                          )}
+                        </div>
+                      </Card>
                     )}
-                  </div>
-                  {i.freeTime !== undefined && (
-                    <div style={{ marginTop: 8 }}>
-                      {!i.freeTime.scheduledPrompts.available ? (
-                        <Failure error={`Scheduled prompts unavailable: ${i.freeTime.scheduledPrompts.error ?? 'error'}`} />
-                      ) : i.freeTime.scheduledPrompts.pending.length > 0 && (
-                        <>
-                          <strong>Pending scheduled prompts ({i.freeTime.scheduledPrompts.pending.length})</strong>
-                          {i.freeTime.scheduledPrompts.pending.map((p) => (
-                            <Card key={p.id} label={`scheduled prompt ${p.id}`}>
-                              <strong>{p.name}</strong> <Badge tone="info">{p.status}</Badge> <Muted>run at {whenIso(p.runAt)} · {p.source} · {p.channelId}</Muted>
-                            </Card>
-                          ))}
-                        </>
-                      )}
-                    </div>
-                  )}
-                </>
-              )}
+                    {i.freeTime !== undefined && (
+                      <div style={{ marginTop: 10 }}>
+                        {!i.freeTime.scheduledPrompts.available ? (
+                          <Failure error={`Scheduled prompts unavailable: ${i.freeTime.scheduledPrompts.error ?? 'error'}`} />
+                        ) : i.freeTime.scheduledPrompts.pending.length > 0 && (
+                          <>
+                            <div className="g-kicker" style={{ marginBottom: 6 }}>Pending scheduled prompts ({i.freeTime.scheduledPrompts.pending.length})</div>
+                            {i.freeTime.scheduledPrompts.pending.map((p) => (
+                              <Card key={p.id} label={`scheduled prompt ${p.id}`} accent="info">
+                                <div className="g-card-header">
+                                  <div className="g-card-title">
+                                    <strong>{p.name}</strong>
+                                    <Badge tone="info">{p.status}</Badge>
+                                  </div>
+                                  <Muted>run at {whenIso(p.runAt)} · {p.source} · <Mono>{p.channelId}</Mono></Muted>
+                                </div>
+                              </Card>
+                            ))}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </>
+                );
+              }}
             </Show>
           </Section>
 
           {freeTimeTasks.length > 0 && (
-            <Section title="Free-time scheduler tasks">
+            <Section title="Free-time scheduler tasks" kicker="Scheduler lanes">
               {freeTimeTasks.map((task) => <TaskRow key={task.id} task={task} />)}
             </Section>
           )}
 
-          <AutomatonRunSummarySection title="Recent free-time runs (scheduler.free_time)" automatonClass="scheduler.free_time" garden={garden} />
+          <AutomatonRunSummarySection title="Recent free-time runs (scheduler.free_time)" kicker="Automata ledger" automatonClass="scheduler.free_time" garden={garden} />
 
-          <Section title="Free-time & reflection sessions">
+          <Section title="Free-time & reflection sessions" kicker="Session transcripts">
             <FreeTimeSessions garden={garden} />
           </Section>
         </>
@@ -388,44 +476,48 @@ export function InnerLifeScreen({ garden }: { garden: Garden }) {
 
       {showIntrospection && (
         <>
-          <Section title="Introspection consent & audit">
+          <Section title="Introspection consent & audit" kicker="Self-examination">
             <Show loaded={inner}>
               {(i) => (
                 <>
-                  <Facts rows={[
-                    ['Introspection', `${i.introspectionConsent.enabled ? 'on' : 'off'} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? 'enabled' : 'disabled')})`],
-                    ...(i.introspectionConsent.revision === undefined ? [] : [['Consent revision', `rev ${i.introspectionConsent.revision} · ${whenIso(i.introspectionConsent.createdAt)}`] as const]),
-                    ...(i.introspectionConsent.reason === undefined ? [] : [['Consent reason', i.introspectionConsent.reason] as const]),
-                    ['Allowed public spaces', (i.introspectionConsent.allowedPublicChannelIds ?? []).join(', ') || 'none'],
-                    ['Audit lane', auditConfig === null ? '—' : (
-                      <>
-                        <Badge tone={auditConfig.enabled ? 'ok' : 'warn'}>{auditConfig.enabled ? 'enabled' : 'disabled'}</Badge>
-                        every {intervalLabel(auditConfig.intervalMs)} · min confidence {pad(auditConfig.minConfidence)} · max {auditConfig.maxCandidatesPerRun} candidates/run
-                      </>
-                    )],
-                    ['Blind reviewer', reviewerConfig === null ? '—' : (
-                      <>
-                        <Badge tone={reviewerConfig.enabled ? 'ok' : 'muted'}>{reviewerConfig.enabled ? 'enabled' : 'disabled'}</Badge>
-                        configured {intervalLabel(reviewerConfig.intervalMs)} (effective {intervalLabel(reviewerConfig.effectiveIntervalMs)}) · alert ≥ {pad(reviewerConfig.alertMinConfidence)}
-                      </>
-                    )],
-                  ]} />
-                  <p><Muted>Introspection consent is read-only here: only the companion may change its own consent.</Muted></p>
+                  <Card accent={i.introspectionConsent.enabled ? 'info' : 'muted'}>
+                    <Facts rows={[
+                      ['Introspection', `${i.introspectionConsent.enabled ? 'on' : 'off'} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? 'enabled' : 'disabled')})`],
+                      ...(i.introspectionConsent.revision === undefined ? [] : [['Consent revision', `rev ${i.introspectionConsent.revision} · ${whenIso(i.introspectionConsent.createdAt)}`] as const]),
+                      ...(i.introspectionConsent.reason === undefined ? [] : [['Consent reason', i.introspectionConsent.reason] as const]),
+                      ['Allowed public spaces', (i.introspectionConsent.allowedPublicChannelIds ?? []).join(', ') || 'none'],
+                      ['Audit lane', auditConfig === null ? '—' : (
+                        <>
+                          <Badge tone={auditConfig.enabled ? 'ok' : 'warn'}>{auditConfig.enabled ? 'enabled' : 'disabled'}</Badge>
+                          every {intervalLabel(auditConfig.intervalMs)} · min confidence {pad(auditConfig.minConfidence)} · max {auditConfig.maxCandidatesPerRun} candidates/run
+                        </>
+                      )],
+                      ['Blind reviewer', reviewerConfig === null ? '—' : (
+                        <>
+                          <Badge tone={reviewerConfig.enabled ? 'ok' : 'muted'}>{reviewerConfig.enabled ? 'enabled' : 'disabled'}</Badge>
+                          configured {intervalLabel(reviewerConfig.intervalMs)} (effective {intervalLabel(reviewerConfig.effectiveIntervalMs)}) · alert ≥ {pad(reviewerConfig.alertMinConfidence)}
+                        </>
+                      )],
+                    ]} />
+                    <p style={{ margin: '10px 0 0' }}><Muted>Introspection consent is read-only here: only the companion may change its own consent.</Muted></p>
+                  </Card>
                   {i.introspection !== undefined && (
-                    <div style={{ marginTop: 8 }}>
+                    <div style={{ marginTop: 10 }}>
                       {!i.introspection.landmarks.available ? (
                         <Failure error={`Introspection landmarks unavailable: ${i.introspection.landmarks.error ?? 'error'}`} />
                       ) : i.introspection.landmarks.items.length === 0 ? (
                         <Empty what="introspection landmarks" />
                       ) : i.introspection.landmarks.items.map((landmark) => (
-                        <Card key={landmark.id} label={`landmark ${landmark.id}`}>
-                          <div>
-                            <strong>{landmark.divergenceType}</strong>{' '}
-                            <Badge tone="info">confidence {pad(landmark.confidence)}</Badge>
-                            <Muted>{whenIso(landmark.occurredAt)} · {landmark.channelId} · consent rev {landmark.consentRevision}</Muted>
+                        <Card key={landmark.id} label={`landmark ${landmark.id}`} accent="info">
+                          <div className="g-card-header">
+                            <div className="g-card-title">
+                              <strong>{landmark.divergenceType}</strong>
+                              <Badge tone="info">confidence {pad(landmark.confidence)}</Badge>
+                            </div>
+                            <Muted>{whenIso(landmark.occurredAt)} · <Mono>{landmark.channelId}</Mono> · consent rev {landmark.consentRevision}</Muted>
                           </div>
-                          <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{clip(landmark.observation, 320)}</div>
-                          <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}><Muted>Companion reflection: </Muted>{clip(landmark.companionReflection, 320)}</div>
+                          <div className="g-prose" style={{ marginTop: 8 }}>{clip(landmark.observation, 320)}</div>
+                          <div className="g-quote"><Muted>Companion reflection: </Muted>{clip(landmark.companionReflection, 320)}</div>
                         </Card>
                       ))}
                     </div>
@@ -435,35 +527,45 @@ export function InnerLifeScreen({ garden }: { garden: Garden }) {
             </Show>
           </Section>
 
-          <AutomatonRunSummarySection title="Recent reflection runs (scheduler.reflection)" automatonClass="scheduler.reflection" garden={garden} />
+          <AutomatonRunSummarySection title="Recent reflection runs (scheduler.reflection)" kicker="Automata ledger" automatonClass="scheduler.reflection" garden={garden} />
 
-          <Section title="Reflection journal & templates">
+          <Section title="Reflection journal & templates" kicker="The Journal">
             <Show loaded={schedule}>
               {(h) => (
                 <>
                   {h.reflections.length === 0 ? <Empty what="reflection templates" /> : (
-                    <ul>{h.reflections.map((r) => <li key={r.id}>{r.name} <Muted>· reflection · {r.enabled ? 'on' : 'off'}{r.mode === undefined ? '' : ` · ${r.mode}`}</Muted></li>)}</ul>
+                    <ul className="g-list" style={{ marginBottom: 10 }}>
+                      {h.reflections.map((r) => (
+                        <li key={r.id}>
+                          <strong>{r.name}</strong>{' '}
+                          <Badge tone={r.enabled ? 'ok' : 'muted'}>{r.enabled ? 'on' : 'off'}</Badge>
+                          <Muted>reflection{r.mode === undefined ? '' : ` · ${r.mode}`}</Muted>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                   {reflectionTasks.map((task) => <TaskRow key={task.id} task={task} />)}
                 </>
               )}
             </Show>
             {inner.data?.reflections !== undefined && (
-              <div style={{ marginTop: 8 }}>
+              <div style={{ marginTop: 10 }}>
                 {!inner.data.reflections.journal.available ? (
                   <Failure error={`Reflection journal unavailable: ${inner.data.reflections.journal.error ?? 'error'}`} />
                 ) : inner.data.reflections.journal.entries.length === 0 ? (
                   <Empty what="reflection journal entries" />
                 ) : inner.data.reflections.journal.entries.map((entry) => (
-                  <Card key={entry.id} label={`reflection ${entry.id}`}>
-                    <div>
-                      <strong>{entry.templateName ?? entry.kind}</strong>{' '}
-                      <Badge tone="info">{entry.kind}</Badge>
-                      {entry.mode !== undefined && <Badge tone="muted">{entry.mode}</Badge>}
+                  <Card key={entry.id} label={`reflection ${entry.id}`} accent="info">
+                    <div className="g-card-header">
+                      <div className="g-card-title">
+                        <strong>{entry.templateName ?? entry.kind}</strong>
+                        <Badge tone="info">{entry.kind}</Badge>
+                        {entry.mode !== undefined && <Badge tone="muted">{entry.mode}</Badge>}
+                      </div>
                       <Muted>{whenIso(entry.occurredAt)} · {entry.executionSource ?? entry.initiatorSurface}</Muted>
                     </div>
-                    {entry.reason !== undefined && <div><Muted>reason: {entry.reason}</Muted></div>}
-                    {entry.reflection !== undefined && <div style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{clip(entry.reflection, 320)}</div>}
+                    {entry.reason !== undefined && <div style={{ marginTop: 4 }}><Muted>reason: {entry.reason}</Muted></div>}
+                    {entry.reflection !== undefined && <div className="g-quote">{clip(entry.reflection, 320)}</div>}
                   </Card>
                 ))}
               </div>
@@ -474,30 +576,40 @@ export function InnerLifeScreen({ garden }: { garden: Garden }) {
 
       {showConcerns && (
         <>
-          <Section title="Concerns">
+          <Section title="Concerns" kicker="Intention">
             <Show loaded={concerns}>
               {(c) => c.concerns.length === 0 ? <Empty what="concerns" /> : c.concerns.map((concern) => <ConcernRow key={concern.id} garden={garden} concern={concern} onChanged={concerns.reload} />)}
             </Show>
           </Section>
           <Show loaded={inner}>
             {(i) => (
-              <>
-                <Section title="Focus"><FocusList focus={i.focus} /></Section>
-                <Section title="Emotion"><EmotionFacts emotion={i.emotion} /></Section>
-                <Section title="Rhythm">
-                  <Facts rows={[
-                    ['Introspection', `${i.introspectionConsent.enabled ? 'on' : 'off'} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? 'enabled' : 'disabled')})`],
-                    ['Wake window', i.wakeWindow === null ? '—' : `${i.wakeWindow.effective.localTime} ${i.wakeWindow.timeZone} (${i.wakeWindow.timingMode}, ${i.wakeWindow.source})`],
-                  ]} />
-                </Section>
-              </>
+              <div className="g-split">
+                <div>
+                  <Section title="Focus" kicker="Attention"><FocusList focus={i.focus} /></Section>
+                  <Section title="Rhythm" kicker="Temporal posture">
+                    <Card accent="ok">
+                      <Facts rows={[
+                        ['Introspection', `${i.introspectionConsent.enabled ? 'on' : 'off'} (${i.introspectionConsent.status ?? (i.introspectionConsent.enabled ? 'enabled' : 'disabled')})`],
+                        ['Wake window', i.wakeWindow === null ? '—' : `${i.wakeWindow.effective.localTime} ${i.wakeWindow.timeZone} (${i.wakeWindow.timingMode}, ${i.wakeWindow.source})`],
+                      ]} />
+                    </Card>
+                  </Section>
+                </div>
+                <div>
+                  <Section title="Emotion" kicker="Affective state">
+                    <Card accent="info">
+                      <EmotionFacts emotion={i.emotion} />
+                    </Card>
+                  </Section>
+                </div>
+              </div>
             )}
           </Show>
         </>
       )}
 
       {showSchedules && (
-        <Section title="Schedules and heartbeat">
+        <Section title="Schedules and heartbeat" kicker="The Rhythms">
           <FilterBar>
             <Chip active={taskFilter === 'all'} onClick={() => setTaskFilter('all')}>All ({allTasks.length})</Chip>
             <Chip active={taskFilter === 'failed'} onClick={() => setTaskFilter('failed')}>Failed ({failedTaskCount})</Chip>
@@ -508,7 +620,17 @@ export function InnerLifeScreen({ garden }: { garden: Garden }) {
             {(h) => (
               <>
                 {filteredTasks.length === 0 ? <Empty what="scheduled tasks" /> : filteredTasks.map((task) => <TaskRow key={task.id} task={task} />)}
-                <ul>{h.reflections.map((r) => <li key={r.id}>{r.name} <Muted>· reflection · {r.enabled ? 'on' : 'off'}{r.mode === undefined ? '' : ` · ${r.mode}`}</Muted></li>)}</ul>
+                {h.reflections.length > 0 && (
+                  <ul className="g-list" style={{ marginTop: 10 }}>
+                    {h.reflections.map((r) => (
+                      <li key={r.id}>
+                        <strong>{r.name}</strong>{' '}
+                        <Badge tone={r.enabled ? 'ok' : 'muted'}>{r.enabled ? 'on' : 'off'}</Badge>
+                        <Muted>reflection{r.mode === undefined ? '' : ` · ${r.mode}`}</Muted>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </>
             )}
           </Show>
