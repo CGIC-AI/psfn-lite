@@ -325,6 +325,10 @@ export async function createLiteRuntime(input: {
         model: { provider: model.value.model.provider, modelId: model.value.model.id },
         awaitingHostTurn: (proposalId) => memoryDeletion?.awaiting(proposalId) ?? false,
         recentTurnLimit: config.garden.recentTurnLimit,
+        executionMode: {
+          automata: config.lifecycle?.automata != null ? 'hosted' : 'in-core',
+          freeTime: 'in-core',
+        },
       },
       identify: gardenBindings.value.identify,
       port: config.garden.port,
