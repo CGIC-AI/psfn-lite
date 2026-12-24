@@ -29,6 +29,12 @@ import {
 import type { GardenServices } from './garden.ts';
 import { conflict, invalid, isNonEmptyString, isRecord, notFound, ok, type Result } from './mcp.ts';
 
+/** Execution host mode for companion background lanes surfaced in the Garden. */
+export interface GardenExecutionMode {
+  readonly automata: 'hosted' | 'in-core';
+  readonly freeTime: 'hosted' | 'in-core';
+}
+
 /** What the host tells the Garden about itself. */
 export interface GardenHostFacts {
   /** The model the host runs the companion with (read-only: it is named in the host's config). */
@@ -37,6 +43,8 @@ export interface GardenHostFacts {
   readonly awaitingHostTurn: (proposalId: string) => boolean;
   /** How many of the latest session's turns the Overview shows. */
   readonly recentTurnLimit: number;
+  /** Whether automata and free-time turns run hosted by an external host or in-core. */
+  readonly executionMode?: GardenExecutionMode;
 }
 
 export interface LiteRequest {
@@ -60,14 +68,105 @@ export function buildLiteRoutes(services: GardenServices, host: GardenHostFacts)
   const handles = companion.garden;
   const proposals = companion.persistence.memoryDeletionProposalStore;
   const loadOptions = { seedDir: ownerFiles.seedDir };
+  const executionMode: GardenExecutionMode = host.executionMode ?? { automata: 'in-core', freeTime: 'in-core' };
   let restartRequired = false;
   const operatorId = (principal: string) => `garden:${principal}`;
+  const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : 'unavailable');
 
   const focus = async () => {
     const sessions = await services.sessions.listSessions();
     return sessions.channels
       .map((row) => companion.sessionManager.getActiveFocusSession(row.channelId))
       .filter((snapshot) => snapshot !== null);
+  };
+
+  const readRestSilences = async () => {
+    try {
+      const [quietUntil, idleUntil] = await Promise.all([
+        companion.persistence.schedulerLaneStateStore.readSilencedUntil('quiet_hours'),
+        companion.persistence.schedulerLaneStateStore.readSilencedUntil('idle'),
+      ]);
+      const nowMs = Date.now();
+      return {
+        available: true as const,
+        quietHours: { silencedUntilMs: quietUntil, active: quietUntil !== null && quietUntil > nowMs },
+        idle: { silencedUntilMs: idleUntil, active: idleUntil !== null && idleUntil > nowMs },
+      };
+    } catch (error) {
+      return { available: false as const, error: errorMessage(error) };
+    }
+  };
+
+  const readScheduledPrompts = async () => {
+    try {
+      const pending = await companion.persistence.scheduledPromptStore.listPending({ limit: 20 });
+      return {
+        available: true as const,
+        pending: pending.map((prompt) => ({
+          id: prompt.id,
+          name: prompt.name,
+          runAt: prompt.runAt,
+          source: prompt.source,
+          channelId: prompt.channelId,
+          status: prompt.status,
+          createdAt: prompt.createdAt,
+        })),
+      };
+    } catch (error) {
+      return { available: false as const, pending: [], error: errorMessage(error) };
+    }
+  };
+
+  const readIntrospectionLandmarks = async () => {
+    try {
+      const items = await companion.persistence.introspectionLandmarkStore.listLandmarks(20, 0);
+      return {
+        available: true as const,
+        items: items.map((landmark) => ({
+          id: landmark.id,
+          turnId: landmark.turnId,
+          channelId: landmark.channelId,
+          occurredAt: landmark.occurredAt,
+          divergenceType: landmark.divergenceType,
+          observation: landmark.observation,
+          confidence: landmark.confidence,
+          companionReflection: landmark.companionReflection,
+          consentRevision: landmark.consentRevision,
+          stableEstimatorModel: landmark.stableEstimatorModel,
+          divergenceAuditorModel: landmark.divergenceAuditorModel,
+          companionReflectorModel: landmark.companionReflectorModel,
+          createdAt: landmark.createdAt,
+        })),
+      };
+    } catch (error) {
+      return { available: false as const, items: [], error: errorMessage(error) };
+    }
+  };
+
+  const readReflectionJournal = () => {
+    try {
+      const entries = companion.persistence.reflectionStore.listRecent({ limit: 20 });
+      return {
+        available: true as const,
+        entries: entries.map((entry) => ({
+          id: entry.id,
+          kind: entry.kind,
+          occurredAt: entry.occurredAt,
+          initiatorSurface: entry.initiatorSurface,
+          initiatedBy: entry.initiatedBy,
+          ...(entry.reason === undefined ? {} : { reason: entry.reason }),
+          ...(entry.templateId === undefined ? {} : { templateId: entry.templateId }),
+          ...(entry.templateName === undefined ? {} : { templateName: entry.templateName }),
+          ...(entry.executionSource === undefined ? {} : { executionSource: entry.executionSource }),
+          ...(entry.channelId === undefined ? {} : { channelId: entry.channelId }),
+          ...(entry.mode === undefined ? {} : { mode: entry.mode }),
+          ...(entry.metacognitiveFlags === undefined ? {} : { metacognitiveFlags: entry.metacognitiveFlags }),
+          ...(entry.reflection === undefined ? {} : { reflection: entry.reflection }),
+        })),
+      };
+    } catch (error) {
+      return { available: false as const, entries: [], error: errorMessage(error) };
+    }
   };
 
   return [
@@ -89,6 +188,7 @@ export function buildLiteRoutes(services: GardenServices, host: GardenHostFacts)
           companionId: services.companionId,
           model: host.model,
           tier: loadCapabilityTierConfig(ownerFiles.dataDir, loadOptions),
+          executionMode,
           restartRequired,
           heartbeat: schedule,
           openConcerns: concerns,
@@ -103,12 +203,66 @@ export function buildLiteRoutes(services: GardenServices, host: GardenHostFacts)
       method: 'GET',
       pattern: '/inner-life',
       hasBody: false,
-      handle: async () => ok({
-        focus: await focus(),
-        emotion: handles.emotionState.getState(),
-        introspectionConsent: handles.introspectionConsentStore.load(),
-        wakeWindow: services.scheduler.getWakeWindow(),
-      }),
+      handle: async () => {
+        const schedulerConfig = loadSchedulerConfig(ownerFiles.dataDir, loadOptions);
+        const [activeFocus, restSilences, scheduledPrompts, landmarks] = await Promise.all([
+          focus(),
+          readRestSilences(),
+          readScheduledPrompts(),
+          readIntrospectionLandmarks(),
+        ]);
+        const audit = schedulerConfig.introspectionAudit;
+        const reviewer = schedulerConfig.blindReviewer;
+        return ok({
+          focus: activeFocus,
+          emotion: handles.emotionState.getState(),
+          introspectionConsent: handles.introspectionConsentStore.load(),
+          wakeWindow: services.scheduler.getWakeWindow(),
+          executionMode,
+          freeTime: {
+            config: {
+              enabled: schedulerConfig.freeTime.enabled,
+              minBlockIntervalMinutes: schedulerConfig.freeTime.minBlockIntervalMinutes,
+              maxBlocksPerDay: schedulerConfig.freeTime.maxBlocksPerDay,
+              quietHours: {
+                enabled: schedulerConfig.freeTime.quietHours.enabled,
+                checkIntervalMs: schedulerConfig.freeTime.quietHours.checkIntervalMs,
+              },
+              idle: {
+                enabled: schedulerConfig.freeTime.idle.enabled,
+                checkIntervalMs: schedulerConfig.freeTime.idle.checkIntervalMs,
+                minIdleMinutes: schedulerConfig.freeTime.idle.minIdleMinutes,
+              },
+              maxTurns: schedulerConfig.freeTime.budget.maxTurns,
+              chooserEnabled: schedulerConfig.socialAutonomy.freeTimeChooser.enabled,
+            },
+            restSilences,
+            scheduledPrompts,
+          },
+          introspection: {
+            auditConfig: audit === undefined ? null : {
+              enabled: audit.enabled,
+              intervalMs: audit.intervalMs,
+              recentSessionLimit: audit.recentSessionLimit,
+              recentTurnLimit: audit.recentTurnLimit,
+              maxCandidatesPerRun: audit.maxCandidatesPerRun,
+              minConfidence: audit.minConfidence,
+            },
+            blindReviewerConfig: reviewer === undefined ? null : {
+              enabled: reviewer.enabled,
+              intervalMs: reviewer.intervalMs,
+              effectiveIntervalMs: Math.max(reviewer.intervalMs, schedulerConfig.backgroundMaintenance.intervalMs),
+              maxWorkers: reviewer.maxWorkers,
+              maxIngestPerRun: reviewer.maxIngestPerRun,
+              alertMinConfidence: reviewer.alertMinConfidence,
+            },
+            landmarks,
+          },
+          reflections: {
+            journal: readReflectionJournal(),
+          },
+        });
+      },
     },
     {
       method: 'GET',

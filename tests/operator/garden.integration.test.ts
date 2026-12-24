@@ -135,7 +135,9 @@ describe.skipIf(dockerTestsOptedOut('light Garden'))('the light Garden', () => {
       ['GET', desktop.layerDiff('no-such-layer')], ['GET', desktop.constitution], ['GET', desktop.northStar], ['GET', desktop.contacts],
       ['GET', desktop.claims], ['GET', desktop.graphProposals], ['GET', desktop.sessions], ['GET', desktop.sessionMessages(conversationKey)],
       ['GET', desktop.sessionTurn(conversationKey, 'no-such-turn')], ['GET', desktop.concerns], ['GET', desktop.innerLife],
-      ['GET', desktop.schedule], ['GET', desktop.automata(null)], ['GET', desktop.automata('no-such-run')], ['GET', desktop.settings],
+      ['GET', desktop.schedule], ['GET', desktop.automata(null)], ['GET', desktop.automata('no-such-run')],
+      ['GET', desktop.automata({ classId: 'scheduler.free_time', status: 'failed', limit: 10, runOffset: 0, busLimit: 5, verificationStatus: 'verified' })],
+      ['GET', desktop.settings],
       ['POST', desktop.deleteMemory(ghost), {}], ['POST', desktop.restoreMemory, { deleteId: 'no-such-checkpoint' }],
       ['POST', desktop.decideDeletion('no-such-proposal', 'approve')], ['POST', desktop.decideDeletion('no-such-proposal', 'reject')],
       ['POST', desktop.identityRollback, { version: 999_999 }], ['POST', desktop.layerRollback('no-such-layer'), { version: 999_999 }],
@@ -181,12 +183,44 @@ describe.skipIf(dockerTestsOptedOut('light Garden'))('the light Garden', () => {
       expect(answer.status, `${path}: ${JSON.stringify(answer.body)}`).toBe(200);
     }
     const overview = (await garden(w, 'GET', '/api/lite/overview')).body;
-    expect(overview).toMatchObject({ model: { provider: 'faux', modelId: 'faux-1' }, tier: { tier: 'autonomous' }, restartRequired: false });
+    expect(overview).toMatchObject({
+      model: { provider: 'faux', modelId: 'faux-1' },
+      tier: { tier: 'autonomous' },
+      executionMode: { automata: 'in-core', freeTime: 'in-core' },
+      restartRequired: false,
+    });
     expect(overview['emotion']).toEqual(expect.objectContaining({}));
     expect((overview['recentTurns'] as unknown[]).length).toBeGreaterThan(0);
     const settings = (await garden(w, 'GET', '/api/lite/settings')).body;
     expect(settings).toMatchObject({ model: { provider: 'faux', modelId: 'faux-1' }, tier: { tier: 'autonomous' } });
-    expect((await garden(w, 'GET', '/api/lite/inner-life')).body).toMatchObject({ introspectionConsent: { enabled: false } });
+    const futureSilenceMs = Date.now() + 600_000;
+    await w.runtime.companion.persistence.schedulerLaneStateStore.extendSilence('idle', futureSilenceMs);
+    const innerLife = (await garden(w, 'GET', '/api/lite/inner-life')).body;
+    expect(innerLife).toMatchObject({
+      introspectionConsent: { enabled: false },
+      executionMode: { automata: 'in-core', freeTime: 'in-core' },
+      freeTime: {
+        config: {
+          enabled: expect.any(Boolean),
+          minBlockIntervalMinutes: expect.any(Number),
+          maxBlocksPerDay: expect.any(Number),
+          maxTurns: expect.any(Number),
+          chooserEnabled: expect.any(Boolean),
+        },
+        restSilences: {
+          available: true,
+          quietHours: { silencedUntilMs: null, active: false },
+          idle: { silencedUntilMs: futureSilenceMs, active: true },
+        },
+        scheduledPrompts: { available: true, pending: expect.any(Array) },
+      },
+      introspection: {
+        landmarks: { available: true, items: expect.any(Array) },
+      },
+      reflections: {
+        journal: { available: true, entries: expect.any(Array) },
+      },
+    });
     const sessions = (await garden(w, 'GET', '/api/admin/sessions')).body['channels'] as { channelId: string }[];
     expect(sessions.length).toBeGreaterThan(0);
   }, RUNTIME_TIMEOUT_MS);

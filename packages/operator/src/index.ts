@@ -9,5 +9,5 @@
 export { GARDEN_AUDIT_FILE, GardenAudit, type GardenAuditInput } from './audit.ts';
 export { composeGardenServices, type GardenCompanion, type GardenOperator, type GardenOwnerFiles, type GardenServices } from './garden.ts';
 export { buildDonorGardenRoutes, type DonorGardenRoute } from './donor-routes.ts';
-export { LITE_PREFIX, buildLiteRoutes, type GardenHostFacts, type LiteRoute } from './lite-routes.ts';
+export { LITE_PREFIX, buildLiteRoutes, type GardenExecutionMode, type GardenHostFacts, type LiteRoute } from './lite-routes.ts';
 export { startGardenServer, type GardenErrorReport, type GardenServer, type GardenServerOptions } from './http.ts';
