@@ -14,7 +14,7 @@ import { LayerDiffDirective, MemoryDirective } from '../../integrations/hermes/d
 import { lineDiff } from '../../integrations/hermes/desktop/src/diff.ts';
 import { gardenContributions, PLUGIN_ID } from '../../integrations/hermes/desktop/src/plugin.tsx';
 import { GardenScreen } from '../../integrations/hermes/desktop/src/screens.tsx';
-import { navigations } from '../support/hermes-plugin-sdk.ts';
+import { navigations, testConnectionIdAtom, testProfileAtom } from '../support/hermes-plugin-sdk.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -99,6 +99,8 @@ afterEach(() => {
   root = null;
   container = null;
   navigations.length = 0;
+  testProfileAtom.set('');
+  testConnectionIdAtom.set(null);
 });
 
 const memory = { id: MEMORY_ID, text: 'Robin keeps the shed key on the red hook.', type: 'semantic', importance: 0.6, sensitivity: 'personal', extractedAt: 1_762_000_000_000 };
@@ -369,6 +371,338 @@ describe('the Garden screens', () => {
       { path: '/api/lite/settings/tier', method: 'PUT', body: { tier: 'apprentice', customTokens: [] } },
       { path: '/api/lite/settings/scheduler', method: 'PUT', body: { tickIntervalMs: 2000 } },
     ]);
+  });
+
+  it('Automata audits bus health, class failures, filtered/paginated runs, findings and lessons', async () => {
+    const baseSnapshot = {
+      classes: [
+        { id: 'scheduler.free_time', workerKind: 'llm', trigger: 'scheduler', busEligibility: 'eligible' },
+        { id: 'memory.extraction', workerKind: 'llm', trigger: 'post_turn', busEligibility: 'eligible' },
+      ],
+      coverage: {
+        available: true,
+        eligibleCount: 2,
+        wiredCount: 2,
+        classes: [
+          {
+            automatonClass: 'scheduler.free_time',
+            health: 'degraded',
+            runs: { total: 10, active: 0, completed: 7, failed: 3, cancelled: 0 },
+            failureReasons: { provider_timeout: 3 },
+            handoffs: { usefulHandoffs: 5, noFindingHandoffs: 2, workerFindings: 6, emptyStreak: 1 },
+            terminalizationGaps: 1,
+            degradationReasons: ['terminalization_gap'],
+          },
+        ],
+      },
+      runs: [
+        {
+          runId: 'run-ft-1',
+          automatonClass: 'scheduler.free_time',
+          taskLabel: 'free-time-idle',
+          status: 'failed',
+          statusReason: 'provider_timeout',
+          outcome: 'timed_out',
+          trigger: 'scheduler',
+          workerId: 'worker-1',
+          promotionState: 'none',
+          foldState: 'pending',
+          artifactCount: 2,
+          createdAtMs: 1_762_000_000_000,
+          startedAtMs: 1_762_000_000_000,
+          finishedAtMs: 1_762_000_005_000,
+        },
+      ],
+      runPage: { offset: 0, limit: 20, hasMore: true },
+      bus: {
+        available: true,
+        health: {
+          condition: 'degraded',
+          freshness: 'stale',
+          indexState: 'ready',
+          reindexState: 'current',
+          pendingIndexCount: 2,
+          degradationReasons: ['index_lagging', 'terminalization_gap'],
+        },
+        events: [
+          {
+            eventId: 'ev-1',
+            type: 'finding',
+            sequence: 42,
+            occurredAt: '2026-12-24T05:00:00.000Z',
+            context: { automatonClass: 'scheduler.free_time', runId: 'run-ft-1' },
+            finding: {
+              claim: 'Free-time turn hit provider timeout after 2 tool calls.',
+              verificationStatus: 'verified',
+              confidence: 0.92,
+              evidence: [{ kind: 'turn', ref: 'turn-7' }],
+            },
+          },
+        ],
+        currentFindings: [
+          {
+            eventId: 'ev-1',
+            sequence: 42,
+            occurredAt: '2026-12-24T05:00:00.000Z',
+            sourceEventType: 'finding',
+            context: { automatonClass: 'scheduler.free_time', runId: 'run-ft-1' },
+            finding: { claim: 'Current active finding claim.', verificationStatus: 'verified', confidence: 0.9 },
+          },
+        ],
+        correctionHistory: [],
+        page: { offset: 0, limit: 20, hasMore: false },
+      },
+      lessons: {
+        available: true,
+        condition: 'ready',
+        sourceFindingCount: 4,
+        hasMore: false,
+        groups: [
+          {
+            groupId: 'lg-1',
+            automatonClass: 'scheduler.free_time',
+            promptRevision: 'v1',
+            toolName: 'memory',
+            failureCategory: 'timeout',
+            lessonCode: 'avoid_unbounded_loop',
+            sourceCount: 4,
+            support: 'supported',
+            evidenceQuality: 'verified',
+            inferenceOnly: true,
+          },
+        ],
+      },
+    };
+    const { garden, calls } = stubRest({
+      'GET /api/admin/automata?limit=20&busLimit=20': baseSnapshot,
+      'GET /api/admin/automata?limit=20&busLimit=20&classId=scheduler.free_time&busClassId=scheduler.free_time': baseSnapshot,
+      'GET /api/admin/automata?limit=20&busLimit=20&classId=scheduler.free_time&status=failed&busClassId=scheduler.free_time': baseSnapshot,
+      'GET /api/admin/automata?limit=20&busLimit=20&runOffset=20&classId=scheduler.free_time&status=failed&busClassId=scheduler.free_time': {
+        ...baseSnapshot,
+        runs: [],
+        runPage: { offset: 20, limit: 20, hasMore: false },
+      },
+    });
+    const page = await render(createElement(GardenScreen, { garden, screen: 'automata' }));
+    expect(page.textContent).toContain('index_lagging');
+    expect(page.textContent).toContain('provider_timeout');
+    expect(page.textContent).toContain('5.0 s');
+    expect(page.textContent).toContain('Free-time turn hit provider timeout');
+    expect(page.textContent).toContain('turn-7');
+
+    await click(button(page, 'Current findings (1)'));
+    expect(page.textContent).toContain('Current active finding claim.');
+    await click(button(page, 'Lessons (1)'));
+    expect(page.textContent).toContain('avoid_unbounded_loop');
+    expect(page.textContent).toContain('candidate pattern');
+
+    const ftClassCard = page.querySelector('[aria-label="automaton class scheduler.free_time"]') as HTMLElement;
+    await click(button(ftClassCard, 'Filter runs'));
+    await click(button(page, 'failed'));
+    await click(button(page, 'Next runs'));
+    expect(calls.map((c) => c.path)).toContain(
+      '/api/admin/automata?limit=20&busLimit=20&runOffset=20&classId=scheduler.free_time&status=failed&busClassId=scheduler.free_time',
+    );
+  });
+
+  it('Inner life audits free time, rest silences, introspection landmarks, reflections and failed tasks', async () => {
+    const { garden } = stubRest({
+      'GET /api/lite/inner-life': {
+        focus: [],
+        emotion: null,
+        introspectionConsent: { status: 'configured', enabled: true, revision: 2, reason: 'companion opted in', createdAt: '2026-12-20T00:00:00.000Z', allowedPublicChannelIds: ['room-1'] },
+        wakeWindow: { timingMode: 'fixed', source: 'fixed', timeZone: 'UTC', effective: { localTime: '08:00' } },
+        executionMode: { automata: 'in-core', freeTime: 'hosted' },
+        freeTime: {
+          config: {
+            enabled: true,
+            minBlockIntervalMinutes: 240,
+            maxBlocksPerDay: 3,
+            quietHours: { enabled: true, checkIntervalMs: 900_000 },
+            idle: { enabled: true, checkIntervalMs: 900_000, minIdleMinutes: 180 },
+            maxTurns: 6,
+            chooserEnabled: true,
+          },
+          restSilences: {
+            available: true,
+            quietHours: { silencedUntilMs: 1_900_000_000_000, active: true },
+            idle: { silencedUntilMs: null, active: false },
+          },
+          scheduledPrompts: {
+            available: true,
+            pending: [{ id: 'sp-1', name: 'check seedlings', runAt: '2026-12-25T10:00:00.000Z', source: 'companion', channelId: 'cli:op', status: 'pending', createdAt: '2026-12-24T00:00:00.000Z' }],
+          },
+        },
+        introspection: {
+          auditConfig: { enabled: false, intervalMs: 86_400_000, recentSessionLimit: 16, recentTurnLimit: 64, maxCandidatesPerRun: 3, minConfidence: 0.7 },
+          blindReviewerConfig: { enabled: false, intervalMs: 3_600_000, effectiveIntervalMs: 3_600_000, maxWorkers: 1, maxIngestPerRun: 64, alertMinConfidence: 0.7 },
+          landmarks: {
+            available: true,
+            items: [{
+              id: 'lm-1',
+              turnId: 't-9',
+              channelId: 'cli:op',
+              occurredAt: '2026-12-23T12:00:00.000Z',
+              divergenceType: 'hedging',
+              observation: 'Stated certainty diverged from tool result.',
+              confidence: 0.84,
+              companionReflection: 'I rushed past the warning.',
+              consentRevision: 2,
+              stableEstimatorModel: 'm1',
+              divergenceAuditorModel: 'm2',
+              companionReflectorModel: 'm3',
+              createdAt: '2026-12-23T12:05:00.000Z',
+            }],
+          },
+        },
+        reflections: {
+          journal: {
+            available: true,
+            entries: [{
+              id: 'rj-1',
+              kind: 'reflection_run',
+              occurredAt: '2026-12-23T09:00:00.000Z',
+              initiatorSurface: 'scheduler',
+              initiatedBy: 'daily-review',
+              templateName: 'Daily Reflection',
+              mode: 'deliberation',
+              reflection: 'Quiet morning review completed.',
+            }],
+          },
+        },
+      },
+      'GET /api/admin/concerns': { concerns: [] },
+      'GET /api/admin/scheduler': {
+        tasks: [
+          { id: 'free-time:idle', name: 'Free Time (Idle)', state: 'idle', intervalMs: 900_000, lastRunAt: 1000, lastFinishedAt: 2500, lastOutcome: 'succeeded' },
+          { id: 'planned:1', name: 'broken-plan', state: 'complete', lastRunAt: 1000, lastOutcome: 'failed', lastError: 'upstream 503' },
+        ],
+        reflections: [{ id: 'daily-review', name: 'Daily Reflection', enabled: true, mode: 'deliberation' }],
+      },
+      'GET /api/admin/automata?limit=10&busLimit=5&classId=scheduler.free_time&busClassId=scheduler.free_time': {
+        classes: [],
+        coverage: { available: true, classes: [{ automatonClass: 'scheduler.free_time', health: 'healthy', runs: { total: 4, active: 0, completed: 4, failed: 0 } }] },
+        runs: [{ runId: 'ft-r1', automatonClass: 'scheduler.free_time', taskLabel: 'idle-block', status: 'completed', statusReason: 'automata_run_completed', createdAtMs: 1000, finishedAtMs: 3000 }],
+        bus: null,
+      },
+      'GET /api/admin/automata?limit=10&busLimit=5&classId=scheduler.reflection&busClassId=scheduler.reflection': {
+        classes: [],
+        coverage: null,
+        runs: [],
+        bus: null,
+      },
+      'GET /api/admin/sessions': {
+        channels: [{ sessionId: 's-ft', channelId: 'internal:free-time:private', messageCount: 12, lastActivityAt: 5000 }],
+      },
+    });
+
+    const page = await render(createElement(GardenScreen, { garden, screen: 'inner-life' }));
+    expect(page.textContent).toContain('hosted');
+    expect(page.textContent).toContain('active');
+    expect(page.textContent).toContain('check seedlings');
+    expect(page.textContent).toContain('companion opted in');
+    expect(page.textContent).toContain('Stated certainty diverged');
+    expect(page.textContent).toContain('Quiet morning review completed.');
+    expect(page.textContent).toContain('upstream 503');
+    expect(page.textContent).toContain('internal:free-time:private');
+    expect(page.textContent).toContain('idle-block');
+
+    await click(button(page, 'Failed (1)'));
+    expect(page.textContent).toContain('broken-plan');
+  });
+
+  it('Inner life falls back to /api/lite/settings when an older backend omits freeTime/introspection', async () => {
+    const { garden } = stubRest({
+      'GET /api/lite/inner-life': {
+        focus: [],
+        emotion: null,
+        introspectionConsent: { status: 'unconfigured', enabled: false },
+        wakeWindow: null,
+      },
+      'GET /api/lite/settings': {
+        model: { provider: 'deepseek', modelId: 'deepseek-chat' },
+        tier: { tier: 'autonomous', customTokens: [] },
+        scheduler: {
+          backgroundMaintenance: { intervalMs: 3_600_000 },
+          freeTime: { enabled: true, minBlockIntervalMinutes: 240, maxBlocksPerDay: 3, quietHours: { enabled: true, checkIntervalMs: 900_000 }, idle: { enabled: true, checkIntervalMs: 900_000, minIdleMinutes: 180 }, budget: { maxTurns: 6 } },
+          socialAutonomy: { freeTimeChooser: { enabled: true } },
+          introspectionAudit: { enabled: false, intervalMs: 86_400_000, recentSessionLimit: 16, recentTurnLimit: 64, maxCandidatesPerRun: 3, minConfidence: 0.7 },
+          blindReviewer: { enabled: false, intervalMs: 3_600_000, maxWorkers: 1, maxIngestPerRun: 64, alertMinConfidence: 0.7 },
+        },
+      },
+      'GET /api/admin/concerns': { concerns: [] },
+      'GET /api/admin/scheduler': { tasks: [], reflections: [] },
+    });
+    const page = await render(createElement(GardenScreen, { garden, screen: 'inner-life' }));
+    expect(page.textContent).toContain('min 240 min between blocks');
+    expect(page.textContent).toContain('Rest-silence state and pending scheduled prompts require the updated Lite Garden backend.');
+  });
+
+  it('Sessions sorts newest-first and filters by kind and search text', async () => {
+    const { garden } = stubRest({
+      'GET /api/admin/sessions': {
+        channels: [
+          { sessionId: 's-old', channelId: 'api:hermes:old', messageCount: 2, lastActivityAt: 100 },
+          { sessionId: 's-ft', channelId: 'internal:free-time:private', messageCount: 99, lastActivityAt: 900 },
+          { sessionId: 's-new', channelId: 'api:hermes:new', messageCount: 5, lastActivityAt: 500 },
+        ],
+      },
+    });
+    const page = await render(createElement(GardenScreen, { garden, screen: 'sessions' }));
+    const cards = [...page.querySelectorAll('[aria-label^="session "]')].map((el) => el.getAttribute('aria-label'));
+    expect(cards).toEqual(['session s-ft', 'session s-new', 'session s-old']);
+
+    await click(button(page, 'Free time'));
+    expect([...page.querySelectorAll('[aria-label^="session "]')].map((el) => el.getAttribute('aria-label'))).toEqual(['session s-ft']);
+
+    await click(button(page, 'All (3)'));
+    await type(field<HTMLInputElement>(page, 'Filter sessions'), 'hermes:new');
+    expect([...page.querySelectorAll('[aria-label^="session "]')].map((el) => el.getAttribute('aria-label'))).toEqual(['session s-new']);
+  });
+
+  it('reloads automatically when the active Hermes profile changes and when Refresh is clicked', async () => {
+    let profileCalls = 0;
+    const rest = <T,>(target: string): Promise<T> => {
+      if (target !== '/api/lite/overview') return Promise.reject(new Error(`unexpected ${target}`));
+      const current = testProfileAtom.get();
+      if (current !== 'companion-profile') return Promise.reject(new Error('404 light Garden not configured'));
+      profileCalls += 1;
+      return Promise.resolve({
+        companionId: `lumen-pass-${profileCalls}`,
+        model: { provider: 'deepseek', modelId: 'deepseek-chat' },
+        tier: { tier: 'autonomous' },
+        restartRequired: false,
+        heartbeat: { tasks: [], reflections: [] },
+        openConcerns: [],
+        latestSession: null,
+        recentTurns: [],
+        focus: [],
+        emotion: null,
+      } as T);
+    };
+    const stored = new Map<string, unknown>();
+    testProfileAtom.set('default');
+    const contributions = gardenContributions({
+      source: `plugin:${PLUGIN_ID}`,
+      register: () => () => undefined,
+      registerMany: () => () => undefined,
+      onDispose: () => undefined,
+      rest,
+      storage: { get: <T,>(k: string, fb: T): T => (stored.has(k) ? (stored.get(k) as T) : fb), set: (k: string, v: unknown) => void stored.set(k, v) },
+    });
+    const overviewRoute = contributions.find((c) => c.id === 'route-overview');
+    const page = await render(overviewRoute?.render?.() as ReactElement);
+    expect(page.textContent).toContain('404 light Garden not configured');
+
+    await act(async () => {
+      testProfileAtom.set('companion-profile');
+    });
+    await settle();
+    expect(page.textContent).toContain('profile: companion-profile');
+    expect(page.textContent).toContain('lumen-pass-1');
+
+    await click(button(page, 'Refresh'));
+    expect(page.textContent).toContain('lumen-pass-2');
   });
 });
 
