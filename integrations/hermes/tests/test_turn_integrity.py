@@ -216,3 +216,140 @@ def test_only_a_compression_switch_links_sessions_so_a_branch_never_settles_the_
     fire("pre_llm_call", **turn(session="orig-2", turn_id="orig-2:2"))
     [settle] = bridge.bodies("settle")
     assert settle["turnId"] == "turn-1" and settle["outcome"]["error"]["code"] == "hermes_turn_unfinished"
+
+
+def test_a_settle_not_found_after_lite_restart_reprepares_and_updates_checkpoint_lineage(profile, bridge):
+    """When Lite restarts mid-turn and forgets the open turn, settle recovers via prepare and never deadlocks compaction."""
+    from agent.memory_manager import MemoryManager
+
+    provider = load_provider()
+    provider.initialize("sess-1", hermes_home=str(profile), platform="cli")
+    manager = MemoryManager()
+    manager.add_provider(provider)
+    fire("pre_llm_call", **turn(turn_id="t-1"))
+    fire("post_llm_call", session_id="sess-1", task_id="task", turn_id="t-1", user_message="q", assistant_response="survives restart", conversation_history=[], model="m", platform="cli")
+
+    # Simulate Lite restarting while turn-1 was open: first settle returns 404 not_found, re-prepare mints turn-2.
+    def lost_turn_settle(route, body):
+        if body.get("turnId") == "turn-1":
+            return 404, {"error": {"kind": "not_found", "subject": "turn"}}
+        return bridge.default(route, body)
+
+    bridge.handlers["settle"] = lost_turn_settle
+    fire("on_session_end", **end(turn_id="t-1"))
+    driver = plugin_module("runtime").driver()
+    assert driver.ledger.pending() == []
+    assert [b["turnId"] for b in bridge.bodies("settle")] == ["turn-1", "turn-2"]
+    assert bridge.bodies("settle")[-1]["outcome"] == {"kind": "completed", "reply": "survives restart"}
+    assert bridge.bodies("prepare")[0]["idempotencyKey"] == bridge.bodies("prepare")[1]["idempotencyKey"]
+
+    # Compaction checkpoint asks for the recovered turn-2 (never the lost turn-1) and succeeds.
+    bridge.handlers["checkpoint"] = lambda route, body: (
+        (200, {"settled": list(body["turnIds"]), "open": []})
+        if "turn-1" not in body["turnIds"]
+        else (404, {"error": {"kind": "not_found", "subject": "turn"}})
+    )
+    manager.on_pre_compress([], evidence_messages=[], require_checkpoint=True)
+    assert bridge.bodies("checkpoint")[-1]["turnIds"] == ["turn-2"]
+
+
+def test_a_transient_settle_failure_keeps_prepare_so_retry_recovers_after_lite_restart(profile, bridge):
+    """If Lite is briefly down at settle time and restarts without the open turn, retry still has prepare to recover."""
+    provider = load_provider()
+    provider.initialize("sess-1", hermes_home=str(profile), platform="cli")
+    fire("pre_llm_call", **turn(turn_id="t-1"))
+    fire("post_llm_call", session_id="sess-1", task_id="task", turn_id="t-1", user_message="q", assistant_response="queued across restart", conversation_history=[], model="m", platform="cli")
+
+    bridge.handlers["settle"] = lambda route, body: UNAVAILABLE
+    fire("on_session_end", **end(turn_id="t-1"))
+    driver = plugin_module("runtime").driver()
+    assert [e["kind"] for e in driver.ledger.pending()] == ["settle"]
+
+    # Lite comes back restarted (turn-1 is gone): checkpoint retries settlement, re-prepares as turn-2, and succeeds.
+    bridge.handlers["settle"] = lambda route, body: (
+        (404, {"error": {"kind": "not_found", "subject": "turn"}})
+        if body.get("turnId") == "turn-1"
+        else bridge.default(route, body)
+    )
+    bridge.handlers["checkpoint"] = lambda route, body: (
+        (200, {"settled": list(body["turnIds"]), "open": []})
+        if body["turnIds"] == ["turn-2"]
+        else (404, {"error": {"kind": "not_found", "subject": "turn"}})
+    )
+    driver.checkpoint("sess-1")
+    assert driver.ledger.pending() == []
+    assert bridge.bodies("settle")[-1] == {
+        "hostInstance": driver.instance,
+        "turnId": "turn-2",
+        "outcome": {"kind": "completed", "reply": "queued across restart"},
+    }
+
+
+def test_mid_turn_checkpoint_recovers_an_open_turn_lost_to_lite_restart_and_still_fails_closed_on_missing_settled_turns(profile, bridge):
+    """Mid-turn compaction re-prepares a live open turn if Lite restarted, but still fails closed if an earlier turn is missing."""
+    provider = load_provider()
+    provider.initialize("sess-1", hermes_home=str(profile), platform="cli")
+    fire("pre_llm_call", **turn(turn_id="t-1"))
+    fire("post_llm_call", session_id="sess-1", task_id="task", turn_id="t-1", user_message="q", assistant_response="first", conversation_history=[], model="m", platform="cli")
+    fire("on_session_end", **end(turn_id="t-1"))
+
+    # Turn 2 is open in Hermes when Lite restarts and loses turn-2 (turn-1 is still archived).
+    fire("pre_llm_call", **turn(turn_id="t-2"))
+    bridge.handlers["checkpoint"] = lambda route, body: (
+        (200, {"settled": ["turn-1"], "open": ["turn-3"]})
+        if body["turnIds"] == ["turn-1", "turn-3"]
+        else (404, {"error": {"kind": "not_found", "subject": "turn"}})
+    )
+    driver = plugin_module("runtime").driver()
+    driver.checkpoint("sess-1")
+    assert bridge.bodies("checkpoint")[-1]["turnIds"] == ["turn-1", "turn-3"]
+    # Finishing turn 2 now settles the recovered turn-3.
+    fire("post_llm_call", session_id="sess-1", task_id="task", turn_id="t-2", user_message="q", assistant_response="second", conversation_history=[], model="m", platform="cli")
+    fire("on_session_end", **end(turn_id="t-2"))
+    assert bridge.bodies("settle")[-1]["turnId"] == "turn-3"
+
+    # If an earlier settled turn is genuinely missing while turn 3 is open, checkpoint still fails closed after one recovery try.
+    fire("pre_llm_call", **turn(turn_id="t-3"))
+    bridge.handlers["checkpoint"] = lambda route, body: (404, {"error": {"kind": "not_found", "subject": "turn"}})
+    import pytest as _pytest
+
+    with _pytest.raises(Exception, match="not_found"):
+        driver.checkpoint("sess-1")
+
+
+def test_settle_not_found_for_a_turn_lite_already_recorded_resolves_cleanly_as_replayed(profile, bridge):
+    """If Lite already recorded a turn (e.g. timed out) and restarted wiping its ended cache, settle resolves cleanly on replayed."""
+    warnings = []
+    provider = load_provider()
+    provider.initialize("sess-1", hermes_home=str(profile), platform="cli", warning_callback=warnings.append)
+    fire("pre_llm_call", **turn(turn_id="t-1"))
+    bridge.handlers["settle"] = lambda route, body: (404, {"error": {"kind": "not_found", "subject": "turn"}})
+    bridge.handlers["prepare"] = lambda route, body: (200, {"kind": "replayed"})
+    fire("on_session_end", **end(turn_id="t-1"))
+    driver = plugin_module("runtime").driver()
+    assert driver.ledger.pending() == []
+    assert any("already recorded a turn" in w for w in warnings)
+    # turn-1 remains in _turns because Lite already archived it, so checkpoint verifies turn-1.
+    driver.checkpoint("sess-1")
+    assert bridge.bodies("checkpoint")[-1]["turnIds"] == ["turn-1"]
+
+
+def test_mid_turn_checkpoint_binds_an_open_turn_whose_initial_prepare_failed_transiently(profile, bridge):
+    """If prepare failed transiently while Lite was starting, mid-turn checkpoint binds the open turn once Lite is back."""
+    provider = load_provider()
+    provider.initialize("sess-1", hermes_home=str(profile), platform="cli")
+    bridge.handlers["prepare"] = lambda route, body: UNAVAILABLE
+    fire("pre_llm_call", **turn(turn_id="t-1"))
+    driver = plugin_module("runtime").driver()
+    # Still down -> must fail closed.
+    import pytest as _pytest
+
+    with _pytest.raises(Exception, match="not yet known to Lite"):
+        driver.checkpoint("sess-1")
+    # Lite comes back -> checkpoint binds the open turn and succeeds.
+    del bridge.handlers["prepare"]
+    driver.checkpoint("sess-1")
+    assert bridge.bodies("checkpoint")[-1]["turnIds"] == ["turn-1"]
+    fire("post_llm_call", session_id="sess-1", task_id="task", turn_id="t-1", user_message="q", assistant_response="bound", conversation_history=[], model="m", platform="cli")
+    fire("on_session_end", **end(turn_id="t-1"))
+    assert bridge.bodies("settle")[-1]["turnId"] == "turn-1"

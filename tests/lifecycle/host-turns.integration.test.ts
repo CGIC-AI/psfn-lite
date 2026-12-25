@@ -280,4 +280,65 @@ describe.skipIf(dockerTestsOptedOut('lifecycle host-driven turns'))('host-driven
     const late = await bridge(w, 'settle', operator, { hostInstance: 'hermes-1', turnId: prepared.body['turnId'], outcome: { kind: 'completed', reply: 'Yes.' } });
     expect(late.body).toMatchObject({ status: 'failed' });
   }, RUNTIME_TIMEOUT_MS);
+
+  it('recovers a crash-orphaned turn whose user entry survived without a TurnRecord and verifies batch checkpoints', async () => {
+    const w = world();
+    const operator = w.credentials['hermes-operator'];
+    const { createHash } = await import('node:crypto');
+    const { createTurnId, externalMemorySessionId } = await import('../../packages/lifecycle/src/companion.ts');
+
+    // Record a settled turn first so the session exists and has a real TurnRecord on disk.
+    const first = await bridge(w, 'prepare', operator, {
+      hostInstance: 'hermes-1', hermesInstallId: INSTALL, idempotencyKey: 'orphan-base-1', sessionId: 'session-orphan', message: 'Before restart.',
+    });
+    expect(first.body['kind']).toBe('prepared');
+    const firstTurnId = first.body['turnId'] as string;
+    expect((await bridge(w, 'settle', operator, { hostInstance: 'hermes-1', turnId: firstTurnId, outcome: { kind: 'completed', reply: 'Recorded.' } })).status).toBe(200);
+
+    // Simulate a Lite restart mid-turn: the user entry is already in the session journal with turnId=orphanedTurnId,
+    // the in-memory relay has no open turn, and no TurnRecord exists in _turn_records yet.
+    const contactId = w.runtime.contactIds.get('operator');
+    if (contactId === undefined) throw new Error('missing operator contactId');
+    const channelId = externalMemorySessionId({ bodyId: 'hermes-operator', companionId: w.runtime.config.companionId, contactId }, 'session-orphan');
+    const orphanKey = 'orphan-mid-restart';
+    const requestId = `host:${createHash('sha256').update(JSON.stringify(['hermes-operator', orphanKey])).digest('hex').slice(0, 48)}`;
+    const orphanedTurnId = createTurnId();
+    w.runtime.companion.sessionManager.recordUserMessage(channelId, 'In flight during Lite restart.', 'hermes-operator', 'Operator', true, undefined, {
+      turnId: orphanedTurnId,
+      requestId,
+      sourceMessageId: requestId,
+    });
+
+    // Checkpoint fails closed while the orphaned turn has no TurnRecord and is not open.
+    expect((await bridge(w, 'checkpoint', operator, { hermesInstallId: INSTALL, sessionId: 'session-orphan', turnIds: [firstTurnId, orphanedTurnId] })).status).toBe(404);
+    // Settle fails with 404 because the restarted relay has no open turn.
+    expect((await bridge(w, 'settle', operator, { hostInstance: 'hermes-1', turnId: orphanedTurnId, outcome: { kind: 'completed', reply: 'Recovered reply.' } })).status).toBe(404);
+
+    // Re-preparing with the same idempotency key recovers the orphaned turn under its original turnId (not replayed).
+    const recovered = await bridge(w, 'prepare', operator, {
+      hostInstance: 'hermes-1', hermesInstallId: INSTALL, idempotencyKey: orphanKey, sessionId: 'session-orphan', message: 'In flight during Lite restart.',
+    });
+    expect(recovered.status).toBe(200);
+    expect(recovered.body).toMatchObject({ kind: 'prepared', turnId: orphanedTurnId, resumed: true });
+
+    // Mid-turn checkpoint now proves both the settled turn and the recovered open turn.
+    const midCheck = await bridge(w, 'checkpoint', operator, { hermesInstallId: INSTALL, sessionId: 'session-orphan', turnIds: [firstTurnId, orphanedTurnId] });
+    expect(midCheck.status).toBe(200);
+    expect(midCheck.body).toEqual({ settled: [firstTurnId], open: [orphanedTurnId] });
+
+    // Settling the recovered turn archives its canonical TurnRecord, after which batch checkpoint proves both and re-prepare replays.
+    const settled = await bridge(w, 'settle', operator, { hostInstance: 'hermes-1', turnId: orphanedTurnId, outcome: { kind: 'completed', reply: 'Recovered reply.' } });
+    expect(settled.status).toBe(200);
+    expect(settled.body).toMatchObject({ turnId: orphanedTurnId, status: 'completed', reply: 'Recovered reply.' });
+
+    const finalCheck = await bridge(w, 'checkpoint', operator, { hermesInstallId: INSTALL, sessionId: 'session-orphan', turnIds: [firstTurnId, orphanedTurnId] });
+    expect(finalCheck.status).toBe(200);
+    expect(finalCheck.body).toEqual({ settled: [firstTurnId, orphanedTurnId], open: [] });
+
+    const replayed = await bridge(w, 'prepare', operator, {
+      hostInstance: 'hermes-1', hermesInstallId: INSTALL, idempotencyKey: orphanKey, sessionId: 'session-orphan', message: 'In flight during Lite restart.',
+    });
+    expect(replayed.status).toBe(200);
+    expect(replayed.body).toEqual({ kind: 'replayed' });
+  }, RUNTIME_TIMEOUT_MS);
 });

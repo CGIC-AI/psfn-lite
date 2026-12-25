@@ -37,6 +37,19 @@ export interface HostTurnBridgeOptions {
   readonly contactOf: (principal: string) => BoundContact | null;
   /** The donor's recorded turn for a conversation, for checkpoints (SessionManager.findUniqueSourceRecordedTurn). */
   readonly findRecordedTurn: (channelId: string, turnId: string) => Promise<TurnRecord | null>;
+  /**
+   * Optional batch verifier for checkpoints: returns the subset of `turnIds`
+   * proven durably recorded and eligible for `channelId`. Defaults to calling
+   * `findRecordedTurn` per turn id when omitted.
+   */
+  readonly findRecordedTurns?: (channelId: string, turnIds: readonly string[]) => Promise<ReadonlySet<string>>;
+  /**
+   * The turnId stamped on an existing source user entry for `(channelId, requestId)`
+   * in the session journal, or null when no entry exists. Lets `prepare` tell a
+   * durably archived turn (`replayed`) apart from a crash-orphaned turn whose user
+   * entry survived a Lite restart before its TurnRecord was written.
+   */
+  readonly findRecordedSourceTurnId?: (channelId: string, requestId: string) => string | null;
   /** A host-driven turn the host neither settles nor continues within this time is failed (`host_turn_timeout`). */
   readonly maxOpenMs: number;
   /** How many ended turns are remembered so a repeated settle answers the same. */
@@ -127,7 +140,18 @@ export class HostTurnBridge {
       // The host lost the answer and asks again: the same turn, still waiting for it.
       return ok({ kind: 'prepared', turnId: existing.turnId, resumed: true, context: existing.context });
     }
-    if (this.options.relay.hasRecorded(channelId, requestId)) return ok({ kind: 'replayed' });
+    let recoverTurnId: string | null = null;
+    if (this.options.relay.hasRecorded(channelId, requestId)) {
+      const sourceTurnId = this.options.findRecordedSourceTurnId?.(channelId, requestId) ?? null;
+      if (sourceTurnId === null) return ok({ kind: 'replayed' });
+      const recorded = this.options.findRecordedTurns !== undefined
+        ? (await this.options.findRecordedTurns(channelId, [sourceTurnId])).has(sourceTurnId)
+        : (await this.options.findRecordedTurn(channelId, sourceTurnId)) !== null;
+      if (recorded) return ok({ kind: 'replayed' });
+      // The user entry survived a Lite restart before the turn ever wrote its TurnRecord.
+      // Re-open the host turn under its original turnId so the host can settle or checkpoint it.
+      recoverTurnId = sourceTurnId;
+    }
     const open = this.options.relay.open();
     if (open.some((turn) => this.ownedBy(principal, turn))) return conflict('turn_already_open', 'this principal already has an open turn');
     // One companion, one agent: the donor runs one foreground turn at a time.
@@ -141,7 +165,7 @@ export class HostTurnBridge {
       content: input.message,
       timestamp: new Date(),
       isDirectMessage: true,
-      routing: { turnId: createTurnId(), canonicalContactId: contact.contactId },
+      routing: { turnId: recoverTurnId ?? createTurnId(), canonicalContactId: contact.contactId },
     };
     let outcome;
     try {
@@ -157,7 +181,7 @@ export class HostTurnBridge {
     const turn = outcome.turn;
     this.armTimeout(turn);
     void turn.end().then((end) => this.remember(turn.owner, turn.turnId, end, turn.wasInterrupted));
-    return ok({ kind: 'prepared', turnId: turn.turnId, resumed: false, context: turn.context });
+    return ok({ kind: 'prepared', turnId: turn.turnId, resumed: recoverTurnId !== null, context: turn.context });
   }
 
   private armTimeout(turn: HostTurn): void {
@@ -213,16 +237,31 @@ export class HostTurnBridge {
     const channelId = this.channelOf(principal, contact, sessionId);
     const settled: string[] = [];
     const open: string[] = [];
+    const liveTurns = new Map(this.options.relay.open().map((turn) => [turn.turnId, turn]));
+    const toVerify: string[] = [];
     for (const turnId of turnIds) {
-      const live = this.options.relay.open().find((turn) => turn.turnId === turnId);
+      const live = liveTurns.get(turnId);
       if (live !== undefined) {
         if (!this.ownedBy(principal, live)) return notFound('turn');
         open.push(turnId);
         continue;
       }
-      const record = await this.options.findRecordedTurn(channelId, turnId);
-      if (record === null) return notFound('turn');
-      settled.push(turnId);
+      toVerify.push(turnId);
+    }
+    if (toVerify.length > 0) {
+      if (this.options.findRecordedTurns !== undefined) {
+        const verified = await this.options.findRecordedTurns(channelId, toVerify);
+        for (const turnId of toVerify) {
+          if (!verified.has(turnId)) return notFound('turn');
+          settled.push(turnId);
+        }
+      } else {
+        for (const turnId of toVerify) {
+          const record = await this.options.findRecordedTurn(channelId, turnId);
+          if (record === null) return notFound('turn');
+          settled.push(turnId);
+        }
+      }
     }
     return ok({ settled, open });
   }

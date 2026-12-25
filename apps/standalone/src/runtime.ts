@@ -28,6 +28,7 @@ import {
 } from './companion.ts';
 import type { LiteConfig, LiteSecrets } from './config.ts';
 import { createHostSessionIntegrityProvider } from './session-integrity.ts';
+import { createRecordedTurnCheckpointVerifier } from './turn-checkpoint.ts';
 import {
   HostMemoryDeletionApprovals,
   HostTurnBridge,
@@ -289,6 +290,28 @@ export async function createLiteRuntime(input: {
           return contactId === undefined || contact === undefined ? null : { contactId, displayName: contact.displayName };
         },
         findRecordedTurn: (channelId, turnId) => companion.sessionManager.findUniqueSourceRecordedTurn(channelId, turnId),
+        findRecordedTurns: createRecordedTurnCheckpointVerifier({
+          turnRecordsDir: join(companion.garden.companionDataDir, 'state', 'sessions', '_turn_records'),
+          findUniqueSourceRecordedTurn: (channelId, turnId) => companion.sessionManager.findUniqueSourceRecordedTurn(channelId, turnId),
+          isJournalTurnTombstoned: (channelId, turnId) => companion.garden.sessionStore.isJournalTurnTombstoned(channelId, turnId),
+          hasOwnerSession: (sessionId) => companion.garden.sessionStore.listChannels().some(
+            (channel) => channel.sessionId === sessionId || channel.channelId === sessionId,
+          ),
+        }),
+        findRecordedSourceTurnId: (channelId, requestId) => {
+          const entry = companion.sessionManager.findRecordedSourceMessageEntry(channelId, requestId);
+          if (entry === null || typeof entry.metadata !== 'string') return null;
+          try {
+            const parsed: unknown = JSON.parse(entry.metadata);
+            if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
+            const turn = (parsed as Record<string, unknown>)['turn'];
+            if (typeof turn !== 'object' || turn === null || Array.isArray(turn)) return null;
+            const turnId = (turn as Record<string, unknown>)['turnId'];
+            return typeof turnId === 'string' && turnId.length > 0 ? turnId : null;
+          } catch {
+            return null;
+          }
+        },
         maxOpenMs: config.lifecycle.hostTurnTimeoutMs,
         onTimeout: (turnId) => onDiagnostic({ kind: 'host_turn_timeout', turnId }),
       });

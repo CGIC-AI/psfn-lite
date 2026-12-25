@@ -466,19 +466,82 @@ class Driver:
         self.retry_settlements()
         with self._lock:
             lineage = self._related(session_id)
-            turns = list(self._turns.get(session_id, []))
         kept = [r for r in self.ledger.pending_settlements() if r["session_id"] in lineage]
         if kept:
             raise BridgeError(f"{len(kept)} turn outcomes of this session are not yet in Lite; compaction would lose them", kind="undelivered")
+        self._bind_unbound_open_turns(lineage)
         unknown = [r for r in self.ledger.turns() if r["host_instance"] == self.instance and r["turn_id"] is None and r["session_id"] in lineage]
         if unknown:
             raise BridgeError(f"{len(unknown)} turns of this session are not yet known to Lite; compaction would lose them", kind="undelivered")
+        with self._lock:
+            turns = list(self._turns.get(session_id, []))
         if not turns:
             return
-        result = self.client.call("checkpoint", {"hermesInstallId": self.install, "sessionId": self._lite_session(session_id), "turnIds": turns})
+        try:
+            result = self.client.call("checkpoint", {"hermesInstallId": self.install, "sessionId": self._lite_session(session_id), "turnIds": turns})
+        except BridgeError as error:
+            if error.kind != "not_found" or not self._recover_open_turns(lineage):
+                raise
+            with self._lock:
+                turns = list(self._turns.get(session_id, []))
+            if not turns:
+                return
+            result = self.client.call("checkpoint", {"hermesInstallId": self.install, "sessionId": self._lite_session(session_id), "turnIds": turns})
         proven = set(result.get("settled", [])) | set(result.get("open", []))
         if not set(turns) <= proven:
             raise BridgeError("Lite did not prove every turn of this session", kind="protocol")
+
+    def _bind_unbound_open_turns(self, lineage: set) -> None:
+        """Attempts to bind live open turns of `lineage` whose initial prepare failed transiently."""
+        with self._lock:
+            unbound = [e for e in self._open.values() if e["session"] in lineage and e["turn"] is None and not e.get("settled") and isinstance(e.get("prepare"), dict)]
+        for entry in unbound:
+            try:
+                prepared = self.delivery.prepare(entry["prepare"])
+            except BridgeError:
+                continue
+            self._apply_recovered_prepare(entry, prepared)
+
+    def _recover_open_turns(self, lineage: set) -> bool:
+        """Re-prepares live open turns of `lineage` after checkpoint not_found (e.g. Lite restarted mid-turn)."""
+        with self._lock:
+            active = [e for e in self._open.values() if e["session"] in lineage and not e.get("settled") and isinstance(e.get("prepare"), dict)]
+        if not active:
+            return False
+        for entry in active:
+            logger.warning("psfn_lite checkpoint got not_found with open turn %s (session %s); re-preparing under the same key",
+                           entry.get("turn"), entry["session"])
+            prepared = self.delivery.prepare(entry["prepare"])
+            self._apply_recovered_prepare(entry, prepared)
+        return True
+
+    def _apply_recovered_prepare(self, entry: dict, prepared: dict) -> None:
+        kind = prepared.get("kind")
+        if kind == "prepared" and isinstance(prepared.get("turnId"), str):
+            new_turn = prepared["turnId"]
+            with self._lock:
+                previous_turn = entry["turn"]
+                entry["turn"] = new_turn
+                if previous_turn is None and isinstance(prepared.get("context"), dict):
+                    choice = prepared["context"].get("toolChoice")
+                    entry["choice"] = choice if isinstance(choice, dict) else None
+                    entry["choice_fresh"] = True
+                self._replace_turn(entry["session"], previous_turn, new_turn)
+            self.ledger.bind_turn(entry["row"], new_turn)
+        elif kind == "answered" and isinstance(prepared.get("turnId"), str):
+            new_turn = prepared["turnId"]
+            with self._lock:
+                previous_turn = entry["turn"]
+                entry["turn"] = new_turn
+                entry["ended"] = "turn_ended"
+                entry["settled"] = True
+                self._replace_turn(entry["session"], previous_turn, new_turn)
+            self.ledger.resolve(entry["row"])
+        elif kind == "replayed":
+            with self._lock:
+                entry["ended"] = "turn_ended"
+                entry["settled"] = True
+            self.ledger.resolve(entry["row"])
 
     # -- delivery ------------------------------------------------------------
 
@@ -486,8 +549,9 @@ class Driver:
         """Delivers settlements kept from earlier failures; returns warnings for those still undelivered."""
         warnings, delivered = self.delivery.retry()
         with self._lock:
-            for session_id, lite_turn in delivered:
-                self._remember(session_id, lite_turn)
+            for session_id, previous_turn, lite_turn in delivered:
+                if isinstance(lite_turn, str) and lite_turn:
+                    self._replace_turn(session_id, previous_turn, lite_turn)
         return warnings
 
     def _begin(self, session_id: str, turn_id: str, body: dict) -> dict:
@@ -510,11 +574,12 @@ class Driver:
             self.ledger.resolve(entry["row"])
 
     def _finish(self, entry: dict, result: dict) -> None:
-        settle = {"hostInstance": self.instance, "turnId": entry["turn"], "outcome": result}
+        previous_turn = entry["turn"]
+        settle = {"hostInstance": self.instance, "turnId": previous_turn, "outcome": result}
         answer = self.delivery.settle(entry["session"], entry["row"], settle, entry["prepare"])
-        if answer is not None and entry["turn"] is None and isinstance(answer.get("turnId"), str):
+        if answer is not None and isinstance(answer.get("turnId"), str):
             with self._lock:
-                self._remember(entry["session"], answer["turnId"])
+                self._replace_turn(entry["session"], previous_turn, answer["turnId"])
 
     def _contract_miss(self, entry: dict, tool_name: str, args):
         """The block message for a call that is not the forced step's required call, or None when it is (or no step is forced).
@@ -637,6 +702,26 @@ class Driver:
         turns = self._turns.setdefault(session_id, [])
         if lite_turn not in turns:
             turns.append(lite_turn)
+
+    def _replace_turn(self, session_id: str, old_turn, new_turn: str) -> None:
+        """Updates a remembered Lite turn id across the session's compression lineage (preserving order)."""
+        if old_turn is None or old_turn == new_turn:
+            self._remember(session_id, new_turn)
+            return
+        replaced = False
+        for sid in self._related(session_id):
+            turns = self._turns.get(sid)
+            if not turns or old_turn not in turns:
+                continue
+            updated = []
+            for tid in turns:
+                candidate = new_turn if tid == old_turn else tid
+                if candidate not in updated:
+                    updated.append(candidate)
+            self._turns[sid] = updated
+            replaced = True
+        if not replaced:
+            self._remember(session_id, new_turn)
 
     def _related(self, session_id: str) -> set:
         """The session and every session a compression rotated it from or into."""

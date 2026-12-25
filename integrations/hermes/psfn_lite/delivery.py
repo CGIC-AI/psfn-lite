@@ -60,7 +60,8 @@ class Delivery:
             answer, settle = self._deliver(session_id, settle, prepare)
         except BridgeError as error:
             if error.transient:
-                self.ledger.keep_settlement(sequence, settle=settle, prepare=prepare if settle.get("turnId") is None else None, error=str(error))
+                # Always keep prepare so a later retry can recover if Lite restarts and loses the open turn.
+                self.ledger.keep_settlement(sequence, settle=settle, prepare=prepare, error=str(error))
                 self._fail("settle", session_id, settle.get("turnId"), str(error), record=False)
             else:
                 self.ledger.resolve(sequence)
@@ -70,21 +71,22 @@ class Delivery:
         return answer
 
     def retry(self) -> tuple:
-        """Delivers settlements kept from earlier failures. Returns (warnings for those still kept, [(session, Lite turn)] delivered)."""
+        """Delivers settlements kept from earlier failures. Returns (warnings for those still kept, [(session, old_turn, new_turn)] delivered)."""
         warnings, delivered = [], []
         for row in self.ledger.pending_settlements():
             kept = row["payload"]
+            previous_turn = kept["settle"].get("turnId")
             try:
                 answer, settle = self._deliver(row["session_id"], kept["settle"], kept.get("prepare"))
             except BridgeError as error:
                 if error.transient:
                     warnings.append(f"An earlier turn's outcome is still not in your continuity ({error}); it will be retried.")
                     continue
-                self._fail("settle_refused", row["session_id"], kept["settle"].get("turnId"), str(error))
+                self._fail("settle_refused", row["session_id"], previous_turn, str(error))
                 answer, settle = None, kept["settle"]
             self.ledger.resolve(row["sequence"])
             if answer is not None:
-                delivered.append((row["session_id"], settle["turnId"]))
+                delivered.append((row["session_id"], previous_turn, settle.get("turnId")))
         return warnings, delivered
 
     def recover(self, alive=process_alive) -> None:
@@ -100,21 +102,44 @@ class Delivery:
             }
             self.settle(row["session_id"], row["sequence"], settle, row["payload"].get("prepare"))
 
+    def _prepare_for_settlement(self, session_id: str, prepare: dict):
+        try:
+            prepared = self.prepare(prepare)
+        except BridgeError as error:
+            if error.reason == "turn_already_open":
+                # Another turn of the same Lite conversation is running; this one is delivered after it.
+                raise BridgeError(f"{error}; delivered once that turn ends", kind="unavailable") from None
+            raise
+        if prepared.get("kind") == "replayed":
+            self._notice(session_id, "Lite had already recorded a turn before Hermes's outcome for it arrived; Lite keeps its record.")
+            return None, None
+        if prepared.get("kind") == "answered":
+            self._notice(session_id, "Lite had already recorded a turn before Hermes's outcome for it arrived; Lite keeps its record.")
+            turn_id = prepared.get("turnId")
+            return None, ({"turnId": turn_id} if isinstance(turn_id, str) else None)
+        if prepared.get("kind") != "prepared" or not isinstance(prepared.get("turnId"), str):
+            raise BridgeError("Lite answered prepare with an unexpected shape", kind="protocol")
+        return prepared["turnId"], None
+
     def _deliver(self, session_id: str, settle: dict, prepare):
         if settle.get("turnId") is None:
             if not isinstance(prepare, dict):
                 raise BridgeError("the turn's prepare was not kept, so its Lite turn cannot be found", kind="protocol")
-            try:
-                prepared = self.prepare(prepare)
-            except BridgeError as error:
-                if error.reason == "turn_already_open":
-                    # Another turn of the same Lite conversation is running; this one is delivered after it.
-                    raise BridgeError(f"{error}; delivered once that turn ends", kind="unavailable") from None
+            turn_id, recorded = self._prepare_for_settlement(session_id, prepare)
+            if turn_id is None:
+                return recorded, ({**settle, "turnId": recorded["turnId"]} if isinstance(recorded, dict) and "turnId" in recorded else settle)
+            settle = {**settle, "turnId": turn_id}
+        try:
+            return self.client.call("settle", settle), settle
+        except BridgeError as error:
+            if error.kind != "not_found" or not isinstance(prepare, dict):
                 raise
-            if prepared.get("kind") in ("replayed", "answered"):
-                self._notice(session_id, "Lite had already recorded a turn before Hermes's outcome for it arrived; Lite keeps its record.")
-                return None, settle
-            if prepared.get("kind") != "prepared" or not isinstance(prepared.get("turnId"), str):
-                raise BridgeError("Lite answered prepare with an unexpected shape", kind="protocol")
-            settle = {**settle, "turnId": prepared["turnId"]}
-        return self.client.call("settle", settle), settle
+            # Lite lost the open turn (or its in-memory ended cache) across a restart; re-prepare under the same
+            # idempotency key to either resume and settle it into Lite's archive or confirm Lite already recorded it.
+            logger.warning("psfn_lite settle got not_found for turn %s (session %s); re-preparing under the same key to recover",
+                           settle.get("turnId"), session_id)
+            turn_id, recorded = self._prepare_for_settlement(session_id, prepare)
+            if turn_id is None:
+                return recorded, ({**settle, "turnId": recorded["turnId"]} if isinstance(recorded, dict) and "turnId" in recorded else settle)
+            recovered = {**settle, "turnId": turn_id}
+            return self.client.call("settle", recovered), recovered
