@@ -235,6 +235,14 @@ export function createRecordedTurnCheckpointVerifier(
     }
 
     const delegate: string[] = [];
+    const ownerPresent = new Map<string, boolean>();
+    const hasOwner = (sessionId: string): boolean => {
+      const cached = ownerPresent.get(sessionId);
+      if (cached !== undefined) return cached;
+      const present = options.hasOwnerSession(sessionId);
+      ownerPresent.set(sessionId, present);
+      return present;
+    };
     for (const turnId of wanted) {
       const count = scan.counts.get(turnId) ?? 0;
       if (count === 0) continue;
@@ -243,7 +251,7 @@ export function createRecordedTurnCheckpointVerifier(
         count > 1
         || scan.fallbackTurns.has(turnId)
         || ownerSessionId === undefined
-        || !options.hasOwnerSession(ownerSessionId)
+        || !hasOwner(ownerSessionId)
         || options.isJournalTurnTombstoned(channelId, turnId)
         || (ownerSessionId !== channelId && options.isJournalTurnTombstoned(ownerSessionId, turnId))
       ) {

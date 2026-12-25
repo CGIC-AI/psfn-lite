@@ -200,16 +200,18 @@ describe('createRecordedTurnCheckpointVerifier', () => {
     writeFileSync(join(dir, `${sanitized}.jsonl`), `${line('t-2')}\n${line('t-3')}\n`);
 
     const fallback = vi.fn(() => Promise.resolve(null));
+    const hasOwnerSession = vi.fn(() => true);
     const verify = createRecordedTurnCheckpointVerifier({
       turnRecordsDir: dir,
       findUniqueSourceRecordedTurn: fallback,
       isJournalTurnTombstoned: () => false,
-      hasOwnerSession: () => true,
+      hasOwnerSession,
     });
 
     const found = await verify(channelId, ['t-1', 't-2', 't-3', 't-missing']);
     expect([...found].sort()).toEqual(['t-1', 't-2', 't-3']);
     expect(fallback).not.toHaveBeenCalled();
+    expect(hasOwnerSession).toHaveBeenCalledTimes(1);
   });
 
   it('delegates duplicates, tombstones, missing owners, and unexpected line shapes to findUniqueSourceRecordedTurn', async () => {
