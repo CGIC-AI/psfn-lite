@@ -20,3 +20,4 @@ export {
   type PiModelRuntime,
 } from './model-runtime.ts';
 export { invalid, isRecord, ok, unavailable, type AdapterError, type EmbeddingPort, type Result } from './result.ts';
+export { adaptZaiContext, isZaiModel, prepareZaiModel } from './zai-compat.ts';

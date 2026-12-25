@@ -18,6 +18,7 @@ import {
   type Models,
   type SimpleStreamOptions,
 } from './pi.ts';
+import { adaptZaiContext, prepareZaiModel } from './zai-compat.ts';
 
 export interface PiModelRuntime {
   readonly models: Models;
@@ -65,8 +66,9 @@ export function createCatalogModelRuntime(input: {
 }): Result<PiModelRuntime> {
   const provider = builtinProviders().find((candidate) => candidate.id === input.provider);
   if (provider === undefined) return invalid(`unknown model provider ${input.provider}`);
-  const model = provider.getModels().find((candidate) => candidate.id === input.modelId);
-  if (model === undefined) return invalid(`provider ${input.provider} has no model ${input.modelId}`);
+  const catalogModel = provider.getModels().find((candidate) => candidate.id === input.modelId);
+  if (catalogModel === undefined) return invalid(`provider ${input.provider} has no model ${input.modelId}`);
+  const model = prepareZaiModel(catalogModel);
   const models = createModels({ authContext: NO_AMBIENT_CREDENTIALS });
   models.setProvider(provider);
   return createPiModelRuntime({ models, model, apiKey: input.apiKey, maxOutputTokens: input.maxOutputTokens });
@@ -109,10 +111,16 @@ export function companionProviderRuntimeOf(runtime: PiModelRuntime): CompanionPr
     ...(runtime.apiKey === null ? {} : { apiKey: runtime.apiKey }),
   });
   return {
-    complete: (model, context, options) => runtime.models.completeSimple(model, context, withHostLimits(options)),
-    stream: (model, context, options) => runtime.models.streamSimple(model, context, withHostLimits(options)),
+    complete: (model, context, options) => {
+      const prepared = prepareZaiModel(model);
+      return runtime.models.completeSimple(prepared, adaptZaiContext(prepared, context), withHostLimits(options));
+    },
+    stream: (model, context, options) => {
+      const prepared = prepareZaiModel(model);
+      return runtime.models.streamSimple(prepared, adaptZaiContext(prepared, context), withHostLimits(options));
+    },
     getProviders: () => runtime.models.getProviders().map((provider) => provider.id),
-    getModels: (provider) => runtime.models.getModels(provider),
+    getModels: (provider) => runtime.models.getModels(provider).map((model) => prepareZaiModel(model)),
     getAuth: (provider) => (typeof provider === 'string' ? runtime.models.getAuth(provider) : runtime.models.getAuth(provider)),
     resolveProviderApiKey: (provider) => (provider === runtime.model.provider && runtime.apiKey !== null ? runtime.apiKey : undefined),
   };
