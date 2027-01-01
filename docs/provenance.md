@@ -86,13 +86,16 @@ The donor's own implementation replaces each one.
 ## Hermes integration
 
 Hermes reference: https://github.com/NousResearch/hermes-agent. The tested
-upstream revisions are `f0187332d13679e2ace74d1f0eb399eb91a90571` and
-`2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`. They are recorded as
+upstream revisions are `f0187332d13679e2ace74d1f0eb399eb91a90571`,
+`2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`, 1.1.0
+(`064c0c9df2d1df27a813b5978bcd11fd757dcb2d`), 1.1.2
+(`d8778557d325ba4ad5c7da02ec9717c7e7b72e66`) and
+`bf6916a4f6972a79845e638d7fefb2634ecafa12`. They are recorded as
 `HERMES_REVISIONS` in `integrations/hermes/psfn_lite/config.py`, and the
 host contract tests refuse any other revision. No Hermes code is copied
 into Lite.
 
-The plugin uses these capabilities at both revisions unless a line says
+The plugin uses these capabilities at all five revisions unless a line says
 otherwise:
 
 - the memory-slot loader for a user plugin directory (`plugins/memory`
@@ -115,7 +118,7 @@ otherwise:
   Hermes's DeepSeek and Kimi provider profiles (`extra_body.thinking`,
   `reasoning_effort`, from `agent/reasoning_effort.py`
   `thinking_toggle_extras`);
-- Tool Search (`tools/tool_search.py`, on by default at both revisions):
+- Tool Search (`tools/tool_search.py`, on by default):
   MCP tools are deferred behind the `tool_search` / `tool_describe` /
   `tool_call` bridges. The plugin forces a deferred Lite tool through
   `tool_call` (`{calls: [{name, arguments}]}` at 2bd378e, one
@@ -148,10 +151,9 @@ otherwise:
   - `post_tool_call`: with `args`, `result`, `tool_call_id` and `status`
     (`ok`, `error` or `blocked`), also fired for a blocked call;
   - `on_session_end`: with `completed`, `failed`, `interrupted` and
-    `turn_exit_reason`, fired only from `finalize_turn`. Several failure
-    paths of `agent/conversation_loop.py` return without it, which
-    `tests/test_turn_integrity.py` reproduces with a real
-    `AIAgent.run_conversation`;
+    `turn_exit_reason`. A model HTTP 403 reaches this hook on the 1.1
+    hosts. The two earlier hosts can return without it. The suite exercises
+    both outcomes with a real `AIAgent.run_conversation`;
   - `on_session_finalize` and `subagent_start`;
 - the turn id minted once per turn in `agent/turn_context.py`. It is
   unchanged when a compression rotates `agent.session_id` mid-turn
@@ -177,8 +179,14 @@ otherwise:
   require_checkpoint=True)` propagating the refusal;
 - MCP servers from `config.yaml` `mcp_servers`, with `${VAR}` header
   interpolation, through `discover_mcp_tools` (`tools/mcp_tool.py` at
-  f0187332, `tools/mcp_tool_discovery.py` at 2bd378e) and the tool
-  registry, against Lite's stateless streamable HTTP endpoint.
+  f0187332, `tools/mcp_tool_discovery.py` at 2bd378e and
+  `tools/mcp/manager.py` on 1.1) and the tool registry, against Lite's
+  stateless streamable HTTP endpoint.
+- The public subagent lifecycle has no per-launch budget field. For hosted
+  automata the plugin consults the same internal budget source as the
+  launcher, `agent.subagents.config._get_max_iterations` on 1.1 or
+  `tools.delegate_tool.DEFAULT_MAX_ITERATIONS` on the two earlier hosts.
+  Contract tests compare the claim with the actual child builder argument.
 
 The donor's `integrations/hermes-memory` (`psfn_memory/provider.py`,
 `outbox.py`, `config.py`, `plugin.yaml`, `tests/test_host_contract.py` and

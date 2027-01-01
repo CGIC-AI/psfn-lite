@@ -6,9 +6,8 @@ hosted automata, this module, at the start of every bound root turn:
 
 - claims the waiting attempts over the lifecycle bridge with the profile's
   standing credential, declaring the per-attempt iteration budget Hermes
-  gives every child it launches (``tools.delegate_tool.DEFAULT_MAX_ITERATIONS``:
-  ``SubagentLifecycleService.launch`` passes exactly that, and the public
-  API has no per-launch budget); core refuses a budget above its policy;
+  gives each lifecycle child. Core refuses a budget above its policy.
+  The public launch request has no per-child budget override.
 - launches each attempt through the public ``ctx.subagent_lifecycle``, one
   fresh child per attempt, so every attempt starts with the full budget;
 - binds the child's session (named by Hermes's ``subagent_start`` hook,
@@ -42,13 +41,35 @@ TOOL_SCHEMA = json.loads((Path(__file__).with_name("automata_bus_tool.json")).re
 OUTSIDE_ATTEMPT = "automata_bus works only inside a PSFN Lite automaton run as a Hermes subagent."
 
 
-def declared_max_iterations() -> int:
-    """The iteration budget Hermes gives every lifecycle child; fails closed when the pinned contract moved."""
-    from tools import delegate_tool
+# The upper bound of automata/claim in packages/lifecycle/src/wire.ts.
+MAX_ITERATIONS_DECLARED = 1_000_000
 
-    value = getattr(delegate_tool, "DEFAULT_MAX_ITERATIONS", None)
-    if type(value) is not int or value < 1:
-        raise RuntimeError("Hermes no longer exposes tools.delegate_tool.DEFAULT_MAX_ITERATIONS; hosted automata cannot declare their budget")
+
+def _child_limit():
+    """Read the same limit as SubagentLifecycleService.launch in the active profile."""
+    try:
+        from agent.subagents.config import _get_max_iterations
+    except ModuleNotFoundError as error:
+        if error.name != "agent.subagents":
+            raise
+        # The two supported pre-1.1 revisions use a fixed limit, independent of config.
+        from tools.delegate_tool import DEFAULT_MAX_ITERATIONS
+
+        return DEFAULT_MAX_ITERATIONS
+    return _get_max_iterations()
+
+
+def declared_max_iterations() -> int:
+    """An unlimited, unknown or nonrepresentable child budget cannot be promised to core."""
+    try:
+        value = _child_limit()
+    except (ImportError, AttributeError, TypeError, ValueError, OverflowError, OSError, RuntimeError) as error:
+        raise RuntimeError("Hermes child budget unavailable. Check delegation.max_iterations and the Hermes version.") from error
+    if type(value) is not int or not 1 <= value <= MAX_ITERATIONS_DECLARED:
+        raise RuntimeError(
+            f"Set delegation.max_iterations to a finite child budget between 1 and {MAX_ITERATIONS_DECLARED} "
+            "within the Lite lifecycle.automata.maxIterations policy."
+        )
     return value
 
 
@@ -110,7 +131,20 @@ class AutomataHost:
             return ["PSFN Lite answered the automata claim with an unexpected shape."]
         warnings = []
         for claim in claims:
-            warning = self._launch(Attempt(claim))
+            attempt = Attempt(claim)
+            # The profile may have been reloaded while core was answering or between children.
+            limits = claim.get("budget")
+            approved = limits.get("maxIterations") if isinstance(limits, dict) else None
+            try:
+                current = self._budget()
+            except RuntimeError as error:
+                logger.error("psfn_lite could not verify the child budget: %s", error)
+                current = None
+            if type(approved) is not int or approved != budget or current != budget:
+                self._report(attempt, {"kind": "failed", "code": "budget_mismatch"})
+                warnings.append("A PSFN Lite automaton did not start because the approved and current child budgets differ.")
+                continue
+            warning = self._launch(attempt)
             if warning:
                 warnings.append(warning)
         return warnings

@@ -1,7 +1,7 @@
 name: psfn_lite
-version: 0.1.0
+version: 0.1.1
 description: "PSFN Lite as the companion's one authoritative continuity: every root turn prepared, settled and checkpointed through the Lite lifecycle bridge; governed tools over the psfn_lite MCP server."
-hooks:
+provides_hooks:
   - pre_llm_call
   - pre_tool_call
   - post_tool_call

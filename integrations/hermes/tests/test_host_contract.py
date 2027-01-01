@@ -98,7 +98,7 @@ def test_the_manifest_declares_every_hook_and_middleware_the_plugin_registers(pr
         else:
             key = None
     hooks, _ = our_hooks()
-    assert sorted(manifest["hooks"]) == sorted(name for name, callbacks in hooks.items() if callbacks)
+    assert sorted(manifest["provides_hooks"]) == sorted(name for name, callbacks in hooks.items() if callbacks)
     middleware = {kind for kind, callbacks in get_plugin_manager()._middleware.items() if any(getattr(cb, "__name__", "").startswith("psfn_lite_") for cb in callbacks)}
     assert sorted(manifest["provides_middleware"]) == sorted(middleware)
 

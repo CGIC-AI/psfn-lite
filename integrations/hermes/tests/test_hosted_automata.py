@@ -7,7 +7,7 @@ and tool dispatch run for real; only the child's model loop is replaced, as
 Hermes's own lifecycle tests do (tests/agent/test_subagent_lifecycle.py),
 by a child that calls its tools through ``model_tools.handle_function_call``.
 The child's builder announces it through Hermes's ``invoke_hook`` exactly as
-``tools.delegate_tool._build_child_agent`` does, which the last tests read
+``tools.delegate_tool._build_child_agent`` does, which the last test reads
 from Hermes's source.
 """
 
@@ -22,9 +22,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import write_profile, plugin_module
+from conftest import configurable_children, plugin_module, write_profile
 
 CLAIM_LIMIT = 2
+CONFIGURED_LIMIT = 113
+
+
+def expected_budget():
+    return CONFIGURED_LIMIT if configurable_children() else 250
 
 
 def fire(name, **kwargs):
@@ -51,7 +56,7 @@ def claim(n, *, lease_ms=60_000, goal="Map the route docs."):
         "maxAttempts": 3,
         "goal": goal,
         "context": "## Role\nResearch the assigned task.",
-        "budget": {"maxIterations": 250},
+        "budget": {"maxIterations": expected_budget()},
         "credential": f"attempt-credential-{n}-" + "c" * 24,
         "leaseMs": lease_ms,
         "busAccess": True,
@@ -83,6 +88,9 @@ def hosted(profile, bridge, monkeypatch):
     global RUN
     RUN = f"{uuid.uuid4().hex[:8]}"
     write_profile(profile, bridge_url=bridge.url, automata={"claim_limit": CLAIM_LIMIT})
+    if configurable_children():
+        with (profile / "config.yaml").open("a") as config:
+            config.write(f"delegation:\n  max_iterations: {CONFIGURED_LIMIT}\n")
     from plugins.memory import load_memory_provider
 
     assert load_memory_provider("psfn_lite") is not None
@@ -146,13 +154,12 @@ def test_a_claimed_attempt_runs_as_a_hermes_child_with_its_own_credential_and_bu
     hosted.claims.append([claim(1)])
     root_turn(hosted)
     settle_watchers()
-    from tools.delegate_tool import DEFAULT_MAX_ITERATIONS
 
     # The host declares the budget Hermes gives each lifecycle child, and launches one fresh child for the attempt.
     [claim_body] = bridge.bodies("automata/claim")
-    assert claim_body == {"hostInstance": bridge.bodies("prepare")[0]["hostInstance"], "maxIterations": DEFAULT_MAX_ITERATIONS, "limit": CLAIM_LIMIT}
+    assert claim_body == {"hostInstance": bridge.bodies("prepare")[0]["hostInstance"], "maxIterations": expected_budget(), "limit": CLAIM_LIMIT}
     [built] = hosted.built
-    assert built["max_iterations"] == DEFAULT_MAX_ITERATIONS
+    assert built["max_iterations"] == expected_budget()
     assert built["goal"] == "Map the route docs." and built["context"] == "## Role\nResearch the assigned task."
     assert built["role"] == "leaf"
     # The child's Bus write went to core under the attempt's credential, as the attempt's host instance.
@@ -242,12 +249,59 @@ def test_attempts_of_different_automata_run_at_once(hosted, bridge):
     assert [r["outcome"]["kind"] for r in bridge.bodies("automata/report")] == ["succeeded", "succeeded"]
 
 
-def test_no_attempt_is_claimed_when_hermes_no_longer_declares_its_child_budget(hosted, bridge, monkeypatch):
-    monkeypatch.delattr("tools.delegate_tool.DEFAULT_MAX_ITERATIONS")
+@pytest.mark.skipif("not configurable_children()", reason="fixed child budget")
+@pytest.mark.parametrize("value", [None, 0, -1, "unlimited", True, "invalid", 1_000_001])
+def test_unbounded_or_unrepresentable_budget_never_claims(hosted, bridge, monkeypatch, value):
+    monkeypatch.setattr("agent.subagents.config._load_config", lambda: {"max_iterations": value})
     hosted.claims.append([claim(1)])
     context = root_turn(hosted)
     assert bridge.bodies("automata/claim") == []
-    assert "DEFAULT_MAX_ITERATIONS" in context
+    assert hosted.built == []
+    assert "delegation.max_iterations" in context
+
+
+def test_no_claim_without_a_host_budget(hosted, bridge, monkeypatch):
+    if configurable_children():
+        monkeypatch.delattr("agent.subagents.config._get_max_iterations")
+    else:
+        monkeypatch.delattr("tools.delegate_tool.DEFAULT_MAX_ITERATIONS")
+    hosted.claims.append([claim(1)])
+    context = root_turn(hosted)
+    assert bridge.bodies("automata/claim") == []
+    assert "budget" in context
+
+
+@pytest.mark.skipif("not configurable_children()", reason="fixed child budget")
+def test_child_budget_read_error_does_not_leak_profile_details(hosted, bridge, monkeypatch, caplog):
+    def unreadable():
+        raise RuntimeError("private profile contents")
+
+    monkeypatch.setattr("agent.subagents.config._get_max_iterations", unreadable)
+    context = root_turn(hosted)
+    assert "delegation.max_iterations" in context
+    assert "private profile contents" not in context + caplog.text
+    assert bridge.bodies("automata/claim") == []
+    assert hosted.built == []
+
+
+@pytest.mark.parametrize("budget", [None, {"maxIterations": False}, {"maxIterations": 999}])
+def test_inconsistent_claim_is_reported_without_launching(hosted, bridge, budget):
+    hosted.claims.append([{**claim(1), "budget": budget}])
+    context = root_turn(hosted)
+    assert hosted.built == []
+    [report] = bridge.bodies("automata/report")
+    assert report["outcome"] == {"kind": "failed", "code": "budget_mismatch"}
+    assert "budget" in context
+
+
+@pytest.mark.skipif("not configurable_children()", reason="fixed child budget")
+def test_budget_change_between_claim_and_launch_rejects_attempt(hosted, bridge, monkeypatch):
+    limits = iter([CONFIGURED_LIMIT, CONFIGURED_LIMIT + 1])
+    monkeypatch.setattr("agent.subagents.config._get_max_iterations", lambda: next(limits))
+    hosted.claims.append([claim(1)])
+    root_turn(hosted)
+    assert hosted.built == []
+    assert bridge.bodies("automata/report")[0]["outcome"]["code"] == "budget_mismatch"
 
 
 def test_subagent_children_and_cron_turns_never_claim(hosted, bridge):
@@ -264,18 +318,6 @@ def test_subagent_children_and_cron_turns_never_claim(hosted, bridge):
 
 def _source_tree(function):
     return ast.parse(textwrap.dedent(inspect.getsource(function)))
-
-
-def test_hermes_launches_every_lifecycle_child_with_the_default_iteration_budget():
-    from agent.subagent_lifecycle import SubagentLaunchRequest, SubagentLifecycleService
-
-    calls = [n for n in ast.walk(_source_tree(SubagentLifecycleService.launch))
-             if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "_build_child_preserving_parent_tools"]
-    assert len(calls) == 1
-    budget = {k.arg: k.value for k in calls[0].keywords}["max_iterations"]
-    assert isinstance(budget, ast.Name) and budget.id == "DEFAULT_MAX_ITERATIONS"
-    # The public request has no per-launch budget field, so the host declares this one to core.
-    assert "max_iterations" not in SubagentLaunchRequest.__dataclass_fields__
 
 
 def test_hermes_announces_each_child_session_through_subagent_start_while_building_it():

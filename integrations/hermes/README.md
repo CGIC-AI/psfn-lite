@@ -13,7 +13,7 @@ schedule, north_star, toolset, tool_search, response_control). They come
 from the Lite MCP server through Hermes's own MCP client. Hermes's built-in
 memory files are switched off.
 
-Tested against two Hermes revisions, recorded in `psfn_lite/config.py` as
+Tested against five Hermes revisions, recorded in `psfn_lite/config.py` as
 `HERMES_REVISIONS` and in `docs/provenance.md`:
 
 - `f0187332d13679e2ace74d1f0eb399eb91a90571`, where every Hermes process
@@ -21,6 +21,9 @@ Tested against two Hermes revisions, recorded in `psfn_lite/config.py` as
 - `2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`, where `hermes chat` runs
   through a gateway process and one gateway can serve several profiles
   (see [Hermes with a gateway](#hermes-with-a-gateway-2bd378e)).
+- Hermes 1.1.0 (`064c0c9d`), 1.1.2 (`d8778557`) and upstream `bf6916a4`.
+  These use a configurable child budget. If you enable hosted automata,
+  [set a finite limit](#hosted-automata) before starting the gateway.
 
 The host contract tests refuse to run against any other revision.
 
@@ -403,13 +406,24 @@ core. With hosted automata they run as this Hermes's own subagents:
 1. In the standalone config, set `lifecycle.automata` to
    `{"maxAttempts": 3, "leaseMs": 60000, "maxIterations": 250}` (the
    attempts a task gets, how long an attempt lives without a heartbeat, and
-   the largest per-attempt iteration budget a host may declare). Hermes
-   gives every lifecycle child 250 iterations and has no per-launch budget,
-   so a `maxIterations` below 250 refuses Hermes's claims.
-2. In `psfn-lite.json`, set `"automata": {"claim_limit": 2}` (attempts
+   the largest per-attempt iteration budget a host may declare).
+2. On Hermes 1.1, set a finite limit in the active profile's `config.yaml`.
+   This applies to all delegated children in that profile. For example,
+
+   ```yaml
+   delegation:
+     max_iterations: 250
+   ```
+
+   Choose an integer from 1 to 1,000,000 within Lite's `maxIterations`.
+   The default is unlimited. Lite will skip claims and explain the missing
+   limit on the turn. The two earlier revisions use a fixed 250 iterations.
+   Hermes has no per-launch override. Lite checks the approved limit again
+   before each launch and reports a failed attempt if the limits disagree.
+3. In `psfn-lite.json`, set `"automata": {"claim_limit": 2}` (attempts
    claimed per root turn, 1 to 8). The credential must belong to a
    principal bound to Lite's primary contact; only it runs automata.
-3. Enable the `psfn_lite` toolset for the profile's agents (or leave
+4. Enable the `psfn_lite` toolset for the profile's agents (or leave
    toolsets unrestricted). A child inherits its parent's toolsets, and the
    `automata_bus` tool, the child's only way to persist, is in that toolset.
 
@@ -440,8 +454,8 @@ exact commands, see `docs/development.md`.
   one).
 - `test_turn_integrity.py` also runs inside the pinned Hermes against the
   scripted bridge. It covers:
-  - a real `AIAgent.run_conversation` that fails with HTTP 403 and never
-    fires `on_session_end`;
+  - a real `AIAgent.run_conversation` that fails with HTTP 403, including
+    immediate settlement on Hermes 1.1 and recovery on the older hosts;
   - a session closed with a turn still open;
   - session rotation mid-turn (both turns stay in the root Lite session);
   - a lost prepare answer, and a prepare Lite never answered;

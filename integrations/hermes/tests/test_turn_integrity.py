@@ -2,8 +2,8 @@
 restarts, and the gate on Lite's governed tools.
 
 The failed-turn test runs Hermes's real ``AIAgent.run_conversation`` against a provider that answers HTTP 403,
-the shape of Hermes's own tests/run_agent/test_nonretryable_error_html_summary.py. That path returns before
-``finalize_turn``, so Hermes fires ``pre_llm_call`` and never ``on_session_end``.
+the shape of Hermes's own tests/run_agent/test_nonretryable_error_html_summary.py. Hermes 1.1 reports the failure at turn end.
+On older hosts, Lite must settle the missing end before the next turn.
 """
 
 import os
@@ -11,7 +11,7 @@ import subprocess
 import sys
 from unittest.mock import MagicMock, patch
 
-from conftest import CREDENTIAL, CREDENTIAL_ENV, INSTALL_ID, plugin_module, write_profile
+from conftest import CREDENTIAL, CREDENTIAL_ENV, INSTALL_ID, configurable_children, plugin_module, write_profile
 from test_host_contract import end, fire, load_provider, turn
 
 UNAVAILABLE = (503, {"error": {"kind": "unavailable", "capability": "postgres", "detail": "x"}})
@@ -48,24 +48,26 @@ def failing_agent():
     return agent
 
 
-def test_a_turn_hermes_fails_without_on_session_end_is_settled_as_failed_before_the_next_turn(profile, bridge):
+def test_real_provider_failure_settles_once_before_next_turn(profile, bridge):
     warnings = []
     load_provider().initialize("real-1", hermes_home=str(profile), platform="cli", warning_callback=warnings.append)
     agent = failing_agent()
     with patch.object(agent, "_persist_session"), patch.object(agent, "_save_trajectory"), patch.object(agent, "_cleanup_task_resources"):
         result = agent.run_conversation("hello")
     assert result.get("failed") is True
-    # Hermes prepared the turn through the real hook and returned without on_session_end.
-    assert [r["route"] for r in bridge.requests] == ["prepare"]
+    expected = ["prepare", "settle"] if configurable_children() else ["prepare"]
+    assert [r["route"] for r in bridge.requests] == expected
     assert bridge.requests[0]["body"]["message"] == "hello"
 
     [context] = [r["context"] for r in fire("pre_llm_call", **turn(session="real-1", turn_id="real-1:task:next", message="are you there?"))]
     assert [r["route"] for r in bridge.requests] == ["prepare", "settle", "prepare"]
     [settle] = bridge.bodies("settle")
     assert settle["turnId"] == "turn-1"
-    assert settle["outcome"]["kind"] == "failed" and settle["outcome"]["error"]["code"] == "hermes_turn_unfinished"
-    assert "recorded in your continuity as failed" in context
-    assert any("Hermes did not report how it ended" in w for w in warnings)
+    assert settle["outcome"]["kind"] == "failed"
+    code = "hermes_turn_failed" if configurable_children() else "hermes_turn_unfinished"
+    assert settle["outcome"]["error"]["code"] == code
+    assert ("recorded in your continuity as failed" in context) == (not configurable_children())
+    assert any("Hermes did not report how it ended" in w for w in warnings) == (not configurable_children())
     assert [row["turn_id"] for row in plugin_module("runtime").driver().ledger.turns()] == ["turn-2"]
 
 
