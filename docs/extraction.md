@@ -1508,9 +1508,8 @@ Lite (`packages/companion/...` after this step) or Hermes at
   automata_not_admitted` otherwise).
 - Hermes plugin: `integrations/hermes/psfn_lite/automata.py`, on when
   `psfn-lite.json` sets `automata: {claim_limit}`. At the start of each
-  bound root turn it claims attempts, declaring
-  `tools.delegate_tool.DEFAULT_MAX_ITERATIONS` (it claims nothing if Hermes
-  no longer has it). It launches one child per attempt through
+  bound root turn it claims attempts, declaring the finite child limit
+  used by the active Hermes profile. It launches one child per attempt through
   `ctx.subagent_lifecycle` and binds the child's session from
   `subagent_start` (which Hermes fires inside `launch`,
   `tools/delegate_tool.py:2083`) to the attempt credential. It watches the
@@ -1528,16 +1527,14 @@ Lite (`packages/companion/...` after this step) or Hermes at
 - `CompanionRuntime` exposes `subagentFaculty`, the control port the
   `subagent` tool drives.
 
-What the hosted path cannot do, from the Hermes public API at the tested
-revision:
+Limits of the public Hermes API at the tested revisions
 
-- **The budget is Hermes's, not core's.** `SubagentLaunchRequest` has no
-  iteration field, and `launch` builds every child with
-  `max_iterations=DEFAULT_MAX_ITERATIONS` (250;
-  `agent/subagent_lifecycle.py:218-234`, `tools/delegate_tool.py:1092`).
-  The host declares that number and core checks it against its policy;
-  `delegation.max_iterations` applies to `delegate_task` only. A policy
-  `maxIterations` below 250 therefore refuses Hermes claims.
+- **Hermes sets each child's budget.** `SubagentLaunchRequest` has no
+  iteration field. At f0187332 and 2bd378e the limit is fixed at 250.
+  Hermes 1.1 reads `delegation.max_iterations` and defaults to unlimited.
+  The host skips claims without a finite limit in the wire range. Core
+  enforces its own cap. Before launch the host checks that core's answer
+  and the current limit still agree with its declaration.
 - **A child that used its whole budget looks completed.** The public result
   reports SUCCEEDED and `usage_metadata.api_calls`; the delegate's
   `truncated` flag (`delegate_tool.py:3125`) is not exposed.
@@ -1589,15 +1586,15 @@ files are listed in `packages/companion/extraction/added-tests.tsv`.
   over the real standalone runtime and Postgres, from spawn to completion.
 - `tests/hermes/automata-bus-tool.test.ts`: the plugin's tool schema is the
   donor tool's.
-- `integrations/hermes/tests/test_hosted_automata.py` (10): inside the
+- `integrations/hermes/tests/test_hosted_automata.py`: inside the
   pinned Hermes with its real lifecycle service, hooks and tool dispatch.
   Only the child's model loop is replaced, as Hermes's own lifecycle tests
   do. Cases: credential and budget per child, `automata_bus` refused
   outside an attempt, lost and failed children, cancel through the
   heartbeat, a child whose attempt core ended, two children at once, no
-  claim without `DEFAULT_MAX_ITERATIONS`, no claim from subagent or cron
-  turns, and two reads of Hermes's source (the `launch` budget and the
-  `subagent_start` call).
+  claim without a finite budget, disagreement or a change between claim
+  and launch, no claim from subagent or cron turns, and a source check for
+  the `subagent_start` call.
 
 Lite tests changed for the new required config fields (these are not donor
 tests): `tests/standalone/config.test.ts` (two lifecycle documents gain

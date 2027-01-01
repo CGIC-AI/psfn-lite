@@ -101,11 +101,12 @@ checks pass. Close delivered implementation beads; track later live testing sepa
 `integrations/hermes` is Python. Its tests run in a project-local virtualenv
 (`integrations/hermes/.venv`, gitignored) with [uv](https://docs.astral.sh/uv/).
 Hermes itself is installed editable from a throwaway clone at a tested
-revision. Two are tested (`HERMES_REVISIONS` in `psfn_lite/config.py`), and
+revision. Five are tested (`HERMES_REVISIONS` in `psfn_lite/config.py`), and
 the suite runs once against each:
 `f0187332d13679e2ace74d1f0eb399eb91a90571` (Python 3.13, pins in
 `requirements-test.txt`) and `2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19`
-(Python 3.14, pins in `requirements-test-2bd378e.txt`). Never install into
+(Python 3.14, pins in `requirements-test-2bd378e.txt`). The three Hermes 1.1
+targets below share `requirements-test-1.1.txt` (Python 3.14). Never install into
 an operator's Hermes checkout, `~/.hermes` profile or `hermes` binary. The
 suite sets `HERMES_HOME` to a temporary directory before importing Hermes,
 and it refuses to run unless the imported Hermes is a git checkout at a
@@ -145,6 +146,19 @@ mise exec node@24.22.1 npm@11.17.0 -- "$VENV/bin/python" -I -m pytest -q -p no:c
 `uv export --no-config --frozen --no-hashes --no-header --no-annotate --extra mcp --no-dev --no-emit-project --python 3.14`
 run in the clone, followed by `iniconfig==2.3.1`, `pluggy==1.7.0` and
 `pytest==8.4.2`.
+
+For Hermes 1.1 repeat the second procedure with a fresh checkout and
+virtualenv for each revision, replacing the requirements file with
+`requirements-test-1.1.txt`. The tested revisions are
+
+- 1.1.0 at `064c0c9df2d1df27a813b5978bcd11fd757dcb2d`
+- 1.1.2 at `d8778557d325ba4ad5c7da02ec9717c7e7b72e66`
+- upstream at `bf6916a4f6972a79845e638d7fefb2634ecafa12`
+
+The export command above with the additional `--extra web` produces
+the same dependencies on all three. Append the same three pytest pins.
+The suite imports `hermes_bootstrap` after isolating the test profile, as
+the current CLI does for the host's module aliases.
 
 Hermes's `setup.py` refuses to build a wheel, so it cannot be a locked uv git
 dependency; hence the editable install with `--no-deps`. `--no-config` keeps

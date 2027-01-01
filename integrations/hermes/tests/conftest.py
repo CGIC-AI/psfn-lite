@@ -23,7 +23,7 @@ os.environ["HERMES_HOME"] = tempfile.mkdtemp(prefix="psfn-lite-hermes-home-")
 PLUGIN_SOURCE = Path(__file__).resolve().parents[1] / "psfn_lite"
 sys.path.insert(0, str(PLUGIN_SOURCE.parent))
 
-from psfn_lite.config import HERMES_REVISIONS  # noqa: E402
+from psfn_lite.config import CONFIGURABLE_BUDGET_REVISIONS, HERMES_REVISIONS  # noqa: E402
 from install_plugin import install as _install  # noqa: E402
 
 
@@ -55,11 +55,18 @@ def pytest_configure(config):
     if revision not in HERMES_REVISIONS:
         pytest.exit(f"Hermes at {root} is at {revision}, not a tested revision ({', '.join(HERMES_REVISIONS)})", returncode=2)
     HERMES["revision"] = revision
+    if configurable_children():
+        # Run under the same import aliases as the gateway and CLI.
+        import hermes_bootstrap  # noqa: F401
+
+
+def configurable_children() -> bool:
+    return HERMES["revision"] in CONFIGURABLE_BUDGET_REVISIONS
 
 
 def gateway_line() -> bool:
-    """True on the Hermes 2bd378e line."""
-    return HERMES["revision"] == GATEWAY_REVISION
+    """True on the multi-profile gateway and its successors."""
+    return HERMES["revision"] == GATEWAY_REVISION or configurable_children()
 
 
 def _plugin_package(name: str) -> bool:

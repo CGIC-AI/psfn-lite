@@ -170,12 +170,17 @@ def _node_argv(entry: Path) -> list:
 
 
 def hermes_mcp():
-    """Hermes's MCP client entry points: tools/mcp_tool.py at f0187332, its discovery and lifecycle modules at 2bd378e."""
-    try:
-        from tools.mcp_tool import discover_mcp_tools, shutdown_mcp_servers
-    except ImportError:
+    """Use the actual MCP client entry points at each pinned host revision."""
+    from conftest import configurable_children, gateway_line
+
+    if configurable_children():
+        from tools.mcp.manager import discover_mcp_tools
+        from tools.mcp.runtime import shutdown_mcp_servers
+    elif gateway_line():
         from tools.mcp_tool_discovery import discover_mcp_tools
         from tools.mcp_tool_lifecycle import shutdown_mcp_servers
+    else:
+        from tools.mcp_tool import discover_mcp_tools, shutdown_mcp_servers
     return discover_mcp_tools, shutdown_mcp_servers
 
 

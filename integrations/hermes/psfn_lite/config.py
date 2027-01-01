@@ -14,7 +14,13 @@ from pathlib import Path
 
 CONFIG_FILE = "psfn-lite.json"
 #: The Hermes revisions this plugin's host contract tests ran against (docs/development.md).
+CONFIGURABLE_BUDGET_REVISIONS = (
+    "064c0c9df2d1df27a813b5978bcd11fd757dcb2d",  # v1.1.0
+    "d8778557d325ba4ad5c7da02ec9717c7e7b72e66",  # v1.1.2
+    "bf6916a4f6972a79845e638d7fefb2634ecafa12",  # upstream main, 2027-01-01
+)
 HERMES_REVISIONS = (
+    *CONFIGURABLE_BUDGET_REVISIONS,
     "f0187332d13679e2ace74d1f0eb399eb91a90571",
     "2bd378ed1b8d6bf2192cb26e0a55ff3091e6bd19",
 )

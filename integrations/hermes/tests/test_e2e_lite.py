@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import CREDENTIAL_ENV, plugin_module, write_profile
+from conftest import CREDENTIAL_ENV, configurable_children, gateway_line, plugin_module, write_profile
 
 REPO = Path(__file__).resolve().parents[3]
 FIXTURE = REPO / "tests" / "hermes" / "fixtures" / "lite-host.ts"
@@ -275,19 +275,28 @@ def test_an_explicit_tool_request_is_held_to_the_donor_contract_and_the_turn_com
 
 
 def mcp_failures() -> int:
-    """Hermes's MCP circuit-breaker count for the Lite server (tools/mcp_tool.py _server_error_counts; 3 opens it)."""
+    """Read the failure count from the same store and scope as the host's breaker."""
+    if configurable_children():
+        from tools.mcp.models import _resolve_server_key, get_runtime_store
+
+        store = get_runtime_store()
+        with store.lock:
+            return store.error_counts.get(_resolve_server_key(SERVER), 0)
+
     import tools.mcp_tool as core
 
-    try:
-        from tools.mcp_tool_scope import _resolve_server_key  # 2bd378e keys the count by the resolved server
+    key = SERVER
+    if gateway_line():
+        from tools.mcp_tool_scope import _resolve_server_key
         key = _resolve_server_key(SERVER)
-    except ImportError:  # f0187332 keys it by name
-        key = SERVER
     return core._server_error_counts.get(key, 0)
 
 
 def breaker_threshold() -> int:
-    import tools.mcp_tool as core
+    if configurable_children():
+        from tools.mcp import models as core
+    else:
+        import tools.mcp_tool as core
 
     return core._CIRCUIT_BREAKER_THRESHOLD
 
